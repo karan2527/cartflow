@@ -17,7 +17,10 @@ let signUpSchema = yup.object({
     .required("Email is Required")
     .email("Email Should be valid"),
   mobile: yup.number().required().positive().integer("Mobile No is Required"),
-  password: yup.string().required("Password is Required"),
+  password: yup
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .required("Password is Required"),
 });
 
 const Signup = () => {

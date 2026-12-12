@@ -11,7 +11,10 @@ import { useNavigate } from "react-router-dom";
 import { resetPassword } from "../features/user/userSlice";
 
 let passwordSchema = yup.object({
-  password: yup.string().required("Password is Required"),
+  password: yup
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .required("Password is Required"),
 });
 
 const Resetpassword = () => {

@@ -1,4 +1,3 @@
-const bodyParser = require("body-parser");
 const express = require("express");
 const dbConnect = require("./config/dbConnect");
 const { notFound, errorHandler } = require("./middlewares/errorHandler");
@@ -18,16 +17,36 @@ const uploadRouter = require("./routes/uploadRoute");
 const paymentWebhookRouter = require("./routes/paymentWebhookRoute");
 const cookieParser = require("cookie-parser");
 const morgan = require("morgan");
-const cors = require("cors");
+const {
+  corsMiddleware,
+  helmetMiddleware,
+  apiLimiter,
+  authLimiter,
+} = require("./middlewares/security");
+const { rejectMongoOperators } = require("./middlewares/rejectMongoOperators");
 
+// Behind a reverse proxy / load balancer (Render, Railway, Nginx...), set
+// TRUST_PROXY=1 so rate limiting sees the real client IP, not the proxy's.
+if (process.env.TRUST_PROXY) {
+  app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+}
+
+app.use(helmetMiddleware);
 app.use(morgan("dev"));
-app.use(cors());
-// Must come before bodyParser.json(): the webhook needs the raw request body
+app.use(corsMiddleware);
+app.use("/api", apiLimiter);
+// Strict limits on endpoints attackers hammer to guess passwords or spam emails.
+["/api/user/login", "/api/user/admin-login", "/api/user/register", "/api/user/forgot-password-token", "/api/user/reset-password"].forEach(
+  (path) => app.use(path, authLimiter)
+);
+// Must come before express.json(): the webhook needs the raw request body
 // to verify Razorpay's signature.
 app.use("/api/payment", paymentWebhookRouter);
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: false }));
+// Size limits stop huge bodies from tying up the server.
+app.use(express.json({ limit: "100kb" }));
+app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 app.use(cookieParser());
+app.use(rejectMongoOperators);
 app.get("/health", (req, res) => {
   res.status(200).json({
     success: true,

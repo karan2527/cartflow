@@ -12,6 +12,18 @@ const { generateRefreshToken } = require("../config/refreshtoken");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 const ApiError = require("../utils/ApiError");
+
+const validatePasswordStrength = (password) => {
+  if (typeof password !== "string" || password.length < User.MIN_PASSWORD_LENGTH) {
+    throw new ApiError(
+      400,
+      `Password must be at least ${User.MIN_PASSWORD_LENGTH} characters long`
+    );
+  }
+};
+
+// Only these user fields are sent along with orders.
+const ORDER_USER_FIELDS = "firstname lastname email mobile";
 const jwt = require("jsonwebtoken");
 const sendEmail = require("./emailCtrl");
 const { createPasswordResetToken } = require("../models/userModel");
@@ -36,6 +48,7 @@ const createUser = asyncHandler(async (req, res) => {
     // Passing req.body straight in would let a client send e.g. role: "admin"
     // or isBlocked: false and have it saved (mass assignment).
     const { firstname, lastname, email: userEmail, mobile, password } = req.body;
+    validatePasswordStrength(password);
     const newUser = await User.create({
       firstname,
       lastname,
@@ -64,7 +77,7 @@ const createUser = asyncHandler(async (req, res) => {
 const loginUserCtrl = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   // check if user exists or not
-  const findUser = await User.findOne({ email });
+  const findUser = await User.findOne({ email }).select("+password");
   if (findUser && (await findUser.isPasswordMatched(password))) {
     if (findUser.isBlocked) {
       res.status(403);
@@ -101,7 +114,7 @@ const loginUserCtrl = asyncHandler(async (req, res) => {
 const loginAdmin = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   // check if user exists or not
-  const findAdmin = await User.findOne({ email });
+  const findAdmin = await User.findOne({ email }).select("+password");
   // Check the password before the role: the reply for "not an admin" must not
   // reveal whether the email exists. findAdmin can be null for unknown emails.
   if (findAdmin && (await findAdmin.isPasswordMatched(password))) {
@@ -170,7 +183,9 @@ const logout = asyncHandler(async (req, res) => {
     });
     return res.sendStatus(204); // forbidden
   }
-  await User.findOneAndUpdate(refreshToken, {
+  // The filter must be an object. Passing the token string itself (as before)
+  // didn't match this user, so the refresh token was never cleared.
+  await User.findOneAndUpdate({ refreshToken }, {
     refreshToken: "",
   });
   res.clearCookie("refreshToken", {
@@ -231,7 +246,8 @@ const saveAddress = asyncHandler(async (req, res, next) => {
 
 const getallUser = asyncHandler(async (req, res) => {
   try {
-    const getUsers = await User.find().populate("wishlist");
+    // Sensitive fields are excluded by the schema; wishlist only needs basics here.
+    const getUsers = await User.find().populate("wishlist", "title price");
     res.json(getUsers);
   } catch (error) {
     throw new Error(error);
@@ -313,17 +329,23 @@ const unblockUser = asyncHandler(async (req, res) => {
 });
 
 const updatePassword = asyncHandler(async (req, res) => {
-  const { _id } = req.user;
-  const { password } = req.body;
-  validateMongoDbId(_id);
-  const user = await User.findById(_id);
-  if (password) {
-    user.password = password;
-    const updatedPassword = await user.save();
-    res.json(updatedPassword);
-  } else {
-    res.json(user);
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) {
+    throw new ApiError(400, "Current password and new password are required");
   }
+  const user = await User.findById(req.user._id).select("+password");
+  // Asking for the current password means a stolen or forgotten-open session
+  // can't be used to lock the real owner out of the account.
+  if (!(await user.isPasswordMatched(currentPassword))) {
+    throw new ApiError(401, "Current password is incorrect");
+  }
+  validatePasswordStrength(newPassword);
+  user.password = newPassword;
+  // Log out other devices: their refresh token stops working, and access tokens
+  // issued before now are rejected (passwordChangedAt is set on save).
+  user.refreshToken = undefined;
+  await user.save();
+  res.json({ message: "Password updated. Please log in again." });
 });
 
 // Same reply whether or not the email is registered, so this endpoint
@@ -376,7 +398,9 @@ const resetPassword = asyncHandler(async (req, res) => {
     passwordResetExpires: { $gt: Date.now() },
   });
   if (!user) throw new Error(" Token Expired, Please try again later");
+  validatePasswordStrength(password);
   user.password = password;
+  user.refreshToken = undefined;
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
   await user.save();
@@ -519,7 +543,7 @@ const getMyOrders = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   try {
     const orders = await Order.find({ user: _id })
-      .populate("user")
+      .populate("user", ORDER_USER_FIELDS)
       .populate("orderItems.product")
       .populate("orderItems.color");
     res.json({
@@ -533,7 +557,7 @@ const getMyOrders = asyncHandler(async (req, res) => {
 const getAllOrders = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   try {
-    const orders = await Order.find().populate("user");
+    const orders = await Order.find().populate("user", ORDER_USER_FIELDS);
     // .populate("orderItems.product")
     // .populate("orderItems.color");
     res.json({
@@ -548,7 +572,7 @@ const getsingleOrder = asyncHandler(async (req, res) => {
   const { id } = req.params;
   try {
     const orders = await Order.findOne({ _id: id })
-      .populate("user")
+      .populate("user", ORDER_USER_FIELDS)
       .populate("orderItems.product")
       .populate("orderItems.color");
     res.json({

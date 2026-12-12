@@ -22,12 +22,16 @@ var userSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+    // select: false = never loaded unless a query asks for it with
+    // .select("+password"), so it can't leak into API responses by accident.
     password: {
       type: String,
       required: true,
+      select: false,
     },
     role: {
       type: String,
+      enum: ["user", "admin"],
       default: "user",
     },
     isBlocked: {
@@ -44,15 +48,29 @@ var userSchema = new mongoose.Schema(
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: "Product" }],
     refreshToken: {
       type: String,
+      select: false,
     },
     passwordChangedAt: Date,
-    passwordResetToken: String,
-    passwordResetExpires: Date,
+    passwordResetToken: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
   },
   {
     timestamps: true,
+    // Second line of defence: even if a query does load these fields,
+    // they are stripped whenever a user is turned into JSON for a response.
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        delete ret.refreshToken;
+        delete ret.passwordResetToken;
+        delete ret.passwordResetExpires;
+        return ret;
+      },
+    },
   }
 );
+
+const MIN_PASSWORD_LENGTH = 8;
 
 userSchema.pre("save", async function (next) {
   // Only hash when the password itself changed. Without `return`, this hook
@@ -62,6 +80,12 @@ userSchema.pre("save", async function (next) {
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
+  // Record when the password changed (not on sign-up), so tokens issued before
+  // this moment can be rejected. 1 s earlier so a token issued right after the
+  // change (same second) still counts as newer.
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date(Date.now() - 1000);
+  }
   next();
 });
 userSchema.methods.isPasswordMatched = async function (enteredPassword) {
@@ -77,5 +101,13 @@ userSchema.methods.createPasswordResetToken = async function () {
   return resettoken;
 };
 
+// True if the token was issued before the last password change.
+userSchema.methods.changedPasswordAfter = function (tokenIssuedAtSeconds) {
+  if (!this.passwordChangedAt) return false;
+  return tokenIssuedAtSeconds * 1000 < this.passwordChangedAt.getTime();
+};
+
 //Export the model
-module.exports = mongoose.model("User", userSchema);
+const User = mongoose.model("User", userSchema);
+User.MIN_PASSWORD_LENGTH = MIN_PASSWORD_LENGTH;
+module.exports = User;

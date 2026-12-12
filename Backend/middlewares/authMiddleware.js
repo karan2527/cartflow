@@ -29,6 +29,11 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
     res.status(401);
     throw new Error("Not authorized: this account no longer exists");
   }
+  // Tokens issued before a password change (e.g. stolen ones) stop working.
+  if (user.changedPasswordAfter(decoded.iat)) {
+    res.status(401);
+    throw new Error("Password was changed recently, please log in again");
+  }
   if (user.isBlocked) {
     res.status(403);
     throw new Error("This account has been blocked");
