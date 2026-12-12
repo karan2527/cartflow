@@ -19,7 +19,6 @@ const {
   userCart,
   getUserCart,
 
-  createOrder,
 
   removeProductFromCart,
   updateProductQuantityFromCart,
@@ -48,15 +47,14 @@ router.post("/cart", authMiddleware, userCart);
 router.post("/order/checkout", authMiddleware, checkout);
 router.post("/order/paymentVerification", authMiddleware, paymentVerification);
 
-router.post("/cart/create-order", authMiddleware, createOrder);
 router.get("/all-users", authMiddleware, isAdmin, getallUser);
 router.get("/getmyorders", authMiddleware, getMyOrders);
 router.get("/getallorders", authMiddleware, isAdmin, getAllOrders);
 router.get("/getaOrder/:id", authMiddleware, isAdmin, getsingleOrder);
 router.put("/updateOrder/:id", authMiddleware, isAdmin, updateOrder);
 
-router.get("/getMonthWiseOrderIncome", authMiddleware, getMonthWiseOrderIncome);
-router.get("/getyearlyorders", authMiddleware, getYearlyTotalOrder);
+router.get("/getMonthWiseOrderIncome", authMiddleware, isAdmin, getMonthWiseOrderIncome);
+router.get("/getyearlyorders", authMiddleware, isAdmin, getYearlyTotalOrder);
 
 router.get("/refresh", handleRefreshToken);
 router.get("/logout", logout);

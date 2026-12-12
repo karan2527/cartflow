@@ -54,15 +54,19 @@ const SingleProduct = () => {
     if (color === null) {
       toast.error("Please choose Color");
     } else {
+      // Go to the cart only after the server has accepted the item. (Before,
+      // navigate was passed as a second argument to dispatch, so it ran at once
+      // even if adding failed, e.g. because the product was out of stock.)
       dispatch(
         addProdToCart({
           productId: productState?._id,
           quantity,
           color,
-          price: productState?.price,
-        }),
-        navigate("/cart")
-      );
+        })
+      )
+        .unwrap()
+        .then(() => navigate("/cart"))
+        .catch(() => {}); // the error toast is shown by the slice
     }
   };
   const props = {

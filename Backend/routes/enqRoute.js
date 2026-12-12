@@ -12,7 +12,8 @@ const router = express.Router();
 router.post("/", createEnquiry);
 router.put("/:id", authMiddleware, isAdmin, updateEnquiry);
 router.delete("/:id", authMiddleware, isAdmin, deleteEnquiry);
-router.get("/:id", getEnquiry);
-router.get("/", getallEnquiry);
+// Enquiries contain customers' names, emails and phone numbers: admin only.
+router.get("/:id", authMiddleware, isAdmin, getEnquiry);
+router.get("/", authMiddleware, isAdmin, getallEnquiry);
 
 module.exports = router;

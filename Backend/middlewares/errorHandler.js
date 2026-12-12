@@ -9,12 +9,14 @@ const notFound = (req, res, next) => {
 // Error Handler
 
 const errorHandler = (err, req, res, next) => {
-  const statuscode = res.statusCode == 200 ? 500 : res.statusCode;
+  const statuscode =
+    err?.statusCode || (res.statusCode == 200 ? 500 : res.statusCode);
   res.status(statuscode);
   res.json({
     status: "fail",
     message: err?.message,
-    stack: err?.stack,
+    // Stack traces reveal file paths and internals: only show them in development.
+    ...(process.env.NODE_ENV === "development" && { stack: err?.stack }),
   });
 };
 

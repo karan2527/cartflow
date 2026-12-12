@@ -59,17 +59,6 @@ const updateProductFromCart = async (cartDetail) => {
   }
 };
 
-const createOrder = async (orderDetail) => {
-  const response = await axios.post(
-    `${base_url}user/cart/create-order/`,
-    orderDetail,
-    config
-  );
-  if (response.data) {
-    return response.data;
-  }
-};
-
 const getUserOrders = async () => {
   const response = await axios.get(`${base_url}user/getmyorders`, config);
 
@@ -131,7 +120,6 @@ export const authService = {
   getCart,
   removeProductFromCart,
   updateProductFromCart,
-  createOrder,
   getUserOrders,
   updateUser,
   forgotPasswordToken,

@@ -7,9 +7,11 @@ const uniqid = require("uniqid");
 
 const asyncHandler = require("express-async-handler");
 const { generateToken } = require("../config/jwtToken");
-const validateMongoDbId = require("../utils/validateMongodbId");
+const validateMongoDbId = require("../utils/validateMongoDbId");
 const { generateRefreshToken } = require("../config/refreshtoken");
 const crypto = require("crypto");
+const mongoose = require("mongoose");
+const ApiError = require("../utils/ApiError");
 const jwt = require("jsonwebtoken");
 const sendEmail = require("./emailCtrl");
 const { createPasswordResetToken } = require("../models/userModel");
@@ -64,6 +66,10 @@ const loginUserCtrl = asyncHandler(async (req, res) => {
   // check if user exists or not
   const findUser = await User.findOne({ email });
   if (findUser && (await findUser.isPasswordMatched(password))) {
+    if (findUser.isBlocked) {
+      res.status(403);
+      throw new Error("This account has been blocked");
+    }
     const refreshToken = await generateRefreshToken(findUser?._id);
     const updateuser = await User.findByIdAndUpdate(
       findUser.id,
@@ -85,6 +91,7 @@ const loginUserCtrl = asyncHandler(async (req, res) => {
       token: generateToken(findUser?._id),
     });
   } else {
+    res.status(401);
     throw new Error("Invalid Credentials");
   }
 });
@@ -95,8 +102,17 @@ const loginAdmin = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   // check if user exists or not
   const findAdmin = await User.findOne({ email });
-  if (findAdmin.role !== "admin") throw new Error("Not Authorised");
+  // Check the password before the role: the reply for "not an admin" must not
+  // reveal whether the email exists. findAdmin can be null for unknown emails.
   if (findAdmin && (await findAdmin.isPasswordMatched(password))) {
+    if (findAdmin.role !== "admin") {
+      res.status(403);
+      throw new Error("Not Authorised");
+    }
+    if (findAdmin.isBlocked) {
+      res.status(403);
+      throw new Error("This account has been blocked");
+    }
     const refreshToken = await generateRefreshToken(findAdmin?._id);
     const updateuser = await User.findByIdAndUpdate(
       findAdmin.id,
@@ -118,6 +134,7 @@ const loginAdmin = asyncHandler(async (req, res) => {
       token: generateToken(findAdmin?._id),
     });
   } else {
+    res.status(401);
     throw new Error("Invalid Credentials");
   }
 });
@@ -309,28 +326,45 @@ const updatePassword = asyncHandler(async (req, res) => {
   }
 });
 
+// Same reply whether or not the email is registered, so this endpoint
+// can't be used to find out which emails have accounts (user enumeration).
+const RESET_REQUEST_MESSAGE =
+  "If an account exists for this email, a password reset link has been sent.";
+
 const forgotPasswordToken = asyncHandler(async (req, res) => {
   const { email } = req.body;
   const user = await User.findOne({ email });
-  if (!user) throw new Error("User not found with this email");
+  if (!user) {
+    return res.json({ message: RESET_REQUEST_MESSAGE });
+  }
+
+  // The raw token goes only into the email. The DB stores its hash, and the
+  // token is never logged or returned in the response: anyone holding it can
+  // set a new password for this account.
+  const token = await user.createPasswordResetToken();
+  await user.save();
+
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+  const resetURL = `Hi, Please follow this link to reset your password. This link is valid for 10 minutes from now. <a href='${clientUrl}/reset-password/${token}'>Click Here</a>`;
+
   try {
-    const token = await user.createPasswordResetToken();
-
-    await user.save();
-    console.log(token);
-    const resetURL = `Hi, Please follow this link to reset Your Password. This link is valid till 10 minutes from now. <a href='http://localhost:3000/reset-password/${token}'>Click Here</>`;
-
-    const data = {
-      to: email,
+    await sendEmail({
+      to: user.email,
       text: "Hey User",
       subject: "Forgot Password Link",
       htm: resetURL,
-    };
-    sendEmail(data);
-    res.json(token);
+    });
   } catch (error) {
-    throw new Error(error);
+    // Don't leave a usable token behind for an email that never arrived.
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save();
+    console.error("Password reset email failed:", error.message);
+    res.status(500);
+    throw new Error("Could not send the reset email. Please try again later.");
   }
+
+  res.json({ message: RESET_REQUEST_MESSAGE });
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
@@ -346,7 +380,8 @@ const resetPassword = asyncHandler(async (req, res) => {
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
   await user.save();
-  res.json(user);
+  // Don't send the user document back: it contains the password hash.
+  res.json({ message: "Password has been reset. Please log in." });
 });
 
 const getWishlist = asyncHandler(async (req, res) => {
@@ -359,23 +394,53 @@ const getWishlist = asyncHandler(async (req, res) => {
   }
 });
 
-const userCart = asyncHandler(async (req, res) => {
-  const { productId, color, quantity, price } = req.body;
-
-  const { _id } = req.user;
-  validateMongoDbId(_id);
-  try {
-    let newCart = await new Cart({
-      userId: _id,
-      productId,
-      color,
-      price,
-      quantity,
-    }).save();
-    res.json(newCart);
-  } catch (error) {
-    throw new Error(error);
+// Checks a requested cart quantity against what is actually in stock.
+const parseCartQuantity = (value, product) => {
+  const quantity = Number(value);
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    throw new ApiError(400, "Quantity must be a whole number of at least 1");
   }
+  if (quantity > product.quantity) {
+    throw new ApiError(
+      409,
+      product.quantity > 0
+        ? `Only ${product.quantity} of "${product.title}" left in stock`
+        : `"${product.title}" is out of stock`
+    );
+  }
+  return quantity;
+};
+
+const userCart = asyncHandler(async (req, res) => {
+  // Any `price` in the body is ignored on purpose: the price comes from the database.
+  const { productId, color, quantity } = req.body;
+  const { _id } = req.user;
+
+  if (!mongoose.isValidObjectId(productId)) {
+    throw new ApiError(400, "Invalid product id");
+  }
+  const product = await Product.findById(productId);
+  if (!product) {
+    throw new ApiError(404, "Product not found");
+  }
+
+  // If the product has colour options, the chosen colour must be one of them.
+  if (product.color.length > 0) {
+    if (!mongoose.isValidObjectId(color) || !product.color.some((c) => c.equals(color))) {
+      throw new ApiError(400, "Please choose a valid colour for this product");
+    }
+  }
+
+  const validQuantity = parseCartQuantity(quantity, product);
+
+  const newCart = await new Cart({
+    userId: _id,
+    productId: product._id,
+    color: product.color.length > 0 ? color : undefined,
+    price: product.price,
+    quantity: validQuantity,
+  }).save();
+  res.json(newCart);
 });
 
 const getUserCart = asyncHandler(async (req, res) => {
@@ -424,46 +489,31 @@ const emptyCart = asyncHandler(async (req, res) => {
 const updateProductQuantityFromCart = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   const { cartItemId, newQuantity } = req.params;
-  validateMongoDbId(_id);
-  try {
-    const cartItem = await Cart.findOne({
-      userId: _id,
-      _id: cartItemId,
-    });
-    cartItem.quantity = newQuantity;
-    cartItem.save();
-    res.json(cartItem);
-  } catch (error) {
-    throw new Error(error);
+  if (!mongoose.isValidObjectId(cartItemId)) {
+    throw new ApiError(400, "Invalid cart item id");
   }
+
+  // Scoped to the logged-in user, so nobody can edit someone else's cart.
+  const cartItem = await Cart.findOne({ userId: _id, _id: cartItemId });
+  if (!cartItem) {
+    throw new ApiError(404, "Cart item not found");
+  }
+  const product = await Product.findById(cartItem.productId);
+  if (!product) {
+    throw new ApiError(409, "This product is no longer available");
+  }
+
+  cartItem.quantity = parseCartQuantity(newQuantity, product);
+  // Keep the stored price current; checkout uses the product price anyway.
+  cartItem.price = product.price;
+  // Awaited, so the response is only sent once the change is really saved.
+  await cartItem.save();
+  res.json(cartItem);
 });
 
-const createOrder = asyncHandler(async (req, res) => {
-  const {
-    shippingInfo,
-    orderItems,
-    totalPrice,
-    totalPriceAfterDiscount,
-    paymentInfo,
-  } = req.body;
-  const { _id } = req.user;
-  try {
-    const order = await Order.create({
-      shippingInfo,
-      orderItems,
-      totalPrice,
-      totalPriceAfterDiscount,
-      paymentInfo,
-      user: _id,
-    });
-    res.json({
-      order,
-      success: true,
-    });
-  } catch (error) {
-    throw new Error(error);
-  }
-});
+// Orders are created by the checkout endpoint (services/orderService.js),
+// which prices the cart on the server. The old create-order endpoint trusted
+// items and totals sent by the browser, so it has been removed.
 
 const getMyOrders = asyncHandler(async (req, res) => {
   const { _id } = req.user;
@@ -511,53 +561,57 @@ const getsingleOrder = asyncHandler(async (req, res) => {
 
 const updateOrder = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  try {
-    const orders = await Order.findById(id);
-    orders.orderStatus = req.body.status;
-    await orders.save();
-    res.json({
-      orders,
-    });
-  } catch (error) {
-    throw new Error(error);
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError(400, "Invalid order id");
   }
+  const orders = await Order.findById(id);
+  if (!orders) {
+    throw new ApiError(404, "Order not found");
+  }
+  // Only paid orders can move on to Processed/Shipped/Delivered. Unpaid orders
+  // and orders waiting for a refund are controlled by the payment flow.
+  const isPaid = !orders.paymentStatus || orders.paymentStatus === "paid";
+  if (!isPaid || orders.orderStatus === "Refund Pending") {
+    throw new ApiError(409, "This order can't be updated: it is unpaid or awaiting a refund");
+  }
+  orders.orderStatus = req.body.status;
+  await orders.save();
+  res.json({
+    orders,
+  });
 });
 
+// Revenue reports count only paid orders (not pending, failed or expired ones).
+// Orders saved before paymentStatus existed have no value and were only created
+// after payment, so they count too.
+// Orders waiting for a refund are excluded.
+const paidOrdersSince = (startDate) => ({
+  $match: {
+    createdAt: { $gte: startDate, $lte: new Date() },
+    // $in with null also matches old orders that have no paymentStatus field.
+    paymentStatus: { $in: ["paid", null] },
+    orderStatus: { $ne: "Refund Pending" },
+  },
+});
+
+// First day of the month, 11 months ago: a 12-month window including this month.
+const startOfReportWindow = () => {
+  const start = new Date();
+  start.setDate(1);
+  start.setHours(0, 0, 0, 0);
+  start.setMonth(start.getMonth() - 11);
+  return start;
+};
+
 const getMonthWiseOrderIncome = asyncHandler(async (req, res) => {
-  let monthNames = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
-  let d = new Date();
-  let endDate = "";
-  d.setDate(1);
-  for (let index = 0; index < 11; index++) {
-    d.setMonth(d.getMonth() - 1);
-    endDate = monthNames[d.getMonth()] + " " + d.getFullYear();
-  }
   const data = await Order.aggregate([
-    {
-      $match: {
-        createdAt: {
-          $lte: new Date(),
-          $gte: new Date(endDate),
-        },
-      },
-    },
+    paidOrdersSince(startOfReportWindow()),
     {
       $group: {
+        // 0-based month (0 = January) from the order's real creation date.
+        // The dashboard looks up monthNames[_id.month].
         _id: {
-          month: "$month",
+          month: { $subtract: [{ $month: "$createdAt" }, 1] },
         },
         amount: { $sum: "$totalPriceAfterDiscount" },
         count: { $sum: 1 },
@@ -568,40 +622,11 @@ const getMonthWiseOrderIncome = asyncHandler(async (req, res) => {
 });
 
 const getYearlyTotalOrder = asyncHandler(async (req, res) => {
-  let monthNames = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
-  let d = new Date();
-  let endDate = "";
-  d.setDate(1);
-  for (let index = 0; index < 11; index++) {
-    d.setMonth(d.getMonth() - 1);
-    endDate = monthNames[d.getMonth()] + " " + d.getFullYear();
-  }
   const data = await Order.aggregate([
-    {
-      $match: {
-        createdAt: {
-          $lte: new Date(),
-          $gte: new Date(endDate),
-        },
-      },
-    },
+    paidOrdersSince(startOfReportWindow()),
     {
       $group: {
         _id: null,
-        amount: { $sum: 1 },
         amount: { $sum: "$totalPriceAfterDiscount" },
         count: { $sum: 1 },
       },
@@ -629,7 +654,6 @@ module.exports = {
   saveAddress,
   userCart,
   getUserCart,
-  createOrder,
   getMyOrders,
   emptyCart,
   getMonthWiseOrderIncome,

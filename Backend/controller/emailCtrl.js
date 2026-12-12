@@ -1,8 +1,8 @@
 const nodemailer = require("nodemailer");
 
-const asyncHandler = require("express-async-handler");
-
-const sendEmail = asyncHandler(async (data, req, res) => {
+// Plain async helper (not a route handler), so a failure rejects the
+// returned promise and the caller's `await` sees it.
+const sendEmail = async (data) => {
   // create reusable transporter object using the default SMTP transport
   let transporter = nodemailer.createTransport({
     host: "smtp.gmail.com",
@@ -29,6 +29,6 @@ const sendEmail = asyncHandler(async (data, req, res) => {
   // Preview only available when sending through an Ethereal account
   console.log("Preview URL: %s", nodemailer.getTestMessageUrl(info));
   // Preview URL: https://ethereal.email/message/WaQKMgKddxQDoou...
-});
+};
 
 module.exports = sendEmail;

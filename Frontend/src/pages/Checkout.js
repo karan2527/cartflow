@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BiArrowBack } from "react-icons/bi";
 import Container from "../components/Container";
@@ -6,76 +6,85 @@ import { useDispatch, useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as yup from "yup";
 import axios from "axios";
-import { config } from "../utils/axiosConfig";
-import {
-  createAnOrder,
-  deleteUserCart,
-  getUserCart,
-  resetState,
-} from "../features/user/userSlice";
+import { toast } from "react-toastify";
+import { base_url } from "../utils/axiosConfig";
+import { getUserCart } from "../features/user/userSlice";
+
+// Display only: the server adds the same fee and computes the real total.
+const SHIPPING_FEE = 100;
 
 let shippingSchema = yup.object({
   firstname: yup.string().required("First Name is Required"),
   lastname: yup.string().required("Last Name is Required"),
   address: yup.string().required("Address Details are Required"),
-  state: yup.string().required("S tate is Required"),
+  state: yup.string().required("State is Required"),
   city: yup.string().required("city is Required"),
   country: yup.string().required("country is Required"),
-  pincode: yup.number("Pincode No is Required").required().positive().integer(),
+  pincode: yup
+    .string()
+    .required("Pincode is Required")
+    .matches(/^\d{6}$/, "Pincode must be 6 digits"),
 });
+
+// Read the logged-in customer at the moment it is needed, so the token is never
+// stale (a module-level copy would keep the token from when the page first loaded).
+const getCustomer = () => {
+  const stored = localStorage.getItem("customer");
+  return stored ? JSON.parse(stored) : null;
+};
+
+const getAuthConfig = () => ({
+  headers: {
+    Authorization: `Bearer ${getCustomer()?.token || ""}`,
+    Accept: "application/json",
+  },
+});
+
+// Pull the server's error message out of an axios error.
+const getErrorMessage = (error) =>
+  error?.response?.data?.message || "Something went wrong. Please try again.";
+
+const loadScript = (src) => {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+};
 
 const Checkout = () => {
   const dispatch = useDispatch();
-  const cartState = useSelector((state) => state?.auth?.cartProducts);
-  const authState = useSelector((state) => state?.auth);
-  const [totalAmount, setTotalAmount] = useState(null);
-  const [shippingInfo, setShippingInfo] = useState(null);
-  const [paymentInfo, setPaymentInfo] = useState({
-    razorpayPaymentId: "",
-    razorpayOrderId: "",
-  });
   const navigate = useNavigate();
+  const cartState = useSelector((state) => state?.auth?.cartProducts);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const customer = getCustomer();
+
+  // Subtotal shown to the user. It is display-only: the backend recalculates
+  // the amount from current database prices and that is what gets charged.
+  const totalAmount = useMemo(
+    () =>
+      (cartState || []).reduce(
+        (sum, item) =>
+          sum + Number(item?.quantity) * Number(item?.productId?.price ?? item?.price),
+        0
+      ),
+    [cartState]
+  );
 
   useEffect(() => {
-    let sum = 0;
-    for (let index = 0; index < cartState?.length; index++) {
-      sum = sum + Number(cartState[index].quantity) * cartState[index].price;
-      setTotalAmount(sum);
-    }
-  }, [cartState]);
-
-  const getTokenFromLocalStorage = localStorage.getItem("customer")
-    ? JSON.parse(localStorage.getItem("customer"))
-    : null;
-
-  const config2 = {
-    headers: {
-      Authorization: `Bearer ${
-        getTokenFromLocalStorage !== null ? getTokenFromLocalStorage.token : ""
-      }`,
-      Accept: "application/json",
-    },
-  };
-
-  useEffect(() => {
-    dispatch(getUserCart(config2));
-  }, []);
-
-  useEffect(() => {
-    if (
-      authState?.orderedProduct?.order !== null &&
-      authState?.orderedProduct?.success === true
-    ) {
-      navigate("/my-orders");
-    }
-  }, [authState]);
-
-  const [cartProductState, setCartProductState] = useState([]);
+    dispatch(getUserCart(getAuthConfig()));
+  }, [dispatch]);
 
   const formik = useFormik({
     initialValues: {
-      firstname: "",
-      lastname: "",
+      firstname: customer?.firstname || "",
+      lastname: customer?.lastname || "",
       address: "",
       state: "",
       city: "",
@@ -84,59 +93,55 @@ const Checkout = () => {
       other: "",
     },
     validationSchema: shippingSchema,
-    onSubmit: (values) => {
-      setShippingInfo(values);
-      localStorage.setItem("address", JSON.stringify(values));
-      setTimeout(() => {
-        checkOutHandler();
-      }, 300);
-    },
+    // The address is passed straight to the handler. (Before, it went through
+    // localStorage and a 300 ms setTimeout, which raced with the state update.)
+    onSubmit: (values) => checkOutHandler(values),
   });
 
-  const loadScript = (src) => {
-    return new Promise((resolve) => {
-      const script = document.createElement("script");
-      script.src = src;
-      script.onload = () => {
-        resolve(true);
-      };
-      script.onerror = () => {
-        resolve(false);
-      };
-      document.body.appendChild(script);
-    });
+  const verifyPayment = async (response) => {
+    try {
+      await axios.post(
+        `${base_url}user/order/paymentVerification`,
+        {
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+        },
+        getAuthConfig()
+      );
+      toast.success("Payment successful. Your order has been placed!");
+      // The server has already emptied the cart; refresh the copy in Redux.
+      dispatch(getUserCart(getAuthConfig()));
+      navigate("/my-orders");
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setIsPlacingOrder(false);
+    }
   };
 
-  useEffect(() => {
-    let items = [];
-    for (let index = 0; index < cartState?.length; index++) {
-      items.push({
-        product: cartState[index].productId._id,
-        quantity: cartState[index].quantity,
-        color: cartState[index].color._id,
-        price: cartState[index].price,
-      });
-    }
-    setCartProductState(items);
-  }, []);
+  const checkOutHandler = async (shippingInfo) => {
+    if (isPlacingOrder) return;
+    setIsPlacingOrder(true);
 
-  const checkOutHandler = async () => {
-    const res = await loadScript(
-      "https://checkout.razorpay.com/v1/checkout.js"
-    );
-
-    if (!res) {
-      alert("Razorpay SDK faild to Load");
+    const loaded = await loadScript("https://checkout.razorpay.com/v1/checkout.js");
+    if (!loaded) {
+      toast.error("Payment service failed to load. Please check your connection.");
+      setIsPlacingOrder(false);
       return;
     }
-    const result = await axios.post(
-      `${process.env.REACT_APP_API_URL || "http://localhost:5000/api/"}user/order/checkout`,
-      { amount: totalAmount + 100 },
-      config
-    );
 
-    if (!result) {
-      alert("Something Went Wrong");
+    let result;
+    try {
+      // Only the address is sent. The server prices the cart itself.
+      result = await axios.post(
+        `${base_url}user/order/checkout`,
+        { shippingInfo },
+        getAuthConfig()
+      );
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      setIsPlacingOrder(false);
       return;
     }
 
@@ -147,49 +152,28 @@ const Checkout = () => {
       amount: amount,
       currency: currency,
       name: "Cart's corner",
-      description: "Test Transaction",
-
+      description: "Order payment",
       order_id: order_id,
-      handler: async function (response) {
-        const data = {
-          orderCreationId: order_id,
-          razorpayPaymentId: response.razorpay_payment_id,
-          razorpayOrderId: response.razorpay_order_id,
-        };
-
-        const result = await axios.post(
-          `${process.env.REACT_APP_API_URL || "http://localhost:5000/api/"}user/order/paymentVerification`,
-          data,
-          config
-        );
-
-        dispatch(
-          createAnOrder({
-            totalPrice: totalAmount,
-            totalPriceAfterDiscount: totalAmount,
-            orderItems: cartProductState,
-            paymentInfo: result.data,
-            shippingInfo: JSON.parse(localStorage.getItem("address")),
-          })
-        );
-        dispatch(deleteUserCart(config2));
-        localStorage.removeItem("address");
-        dispatch(resetState());
-      },
+      handler: verifyPayment,
       prefill: {
-        name: "Dev Corner",
-        email: "devcorner@example.com",
-        contact: "9999999999",
-      },
-      notes: {
-        address: "developer's cornor office",
+        name: [customer?.firstname, customer?.lastname].filter(Boolean).join(" "),
+        email: customer?.email || "",
+        contact: customer?.mobile || "",
       },
       theme: {
         color: "#61dafb",
       },
+      modal: {
+        // User closed the popup without paying: the order stays "Pending Payment".
+        ondismiss: () => setIsPlacingOrder(false),
+      },
     };
 
     const paymentObject = new window.Razorpay(options);
+    paymentObject.on("payment.failed", (response) => {
+      toast.error(response?.error?.description || "Payment failed. Please try again.");
+      setIsPlacingOrder(false);
+    });
     paymentObject.open();
   };
   return (
@@ -231,7 +215,9 @@ const Checkout = () => {
               </nav>
               <h4 className="title total">Contact Information</h4>
               <p className="user-details total">
-                Karan jain (karanjain252727@gmail.com)
+                {customer
+                  ? `${customer.firstname || ""} ${customer.lastname || ""} (${customer.email || ""})`
+                  : ""}
               </p>
               <h4 className="mb-3">Shipping Address</h4>
               <form
@@ -365,8 +351,12 @@ const Checkout = () => {
                     <Link to="/cart" className="button">
                       Continue to Shipping
                     </Link>
-                    <button className="button" type="submit">
-                      Place Order
+                    <button
+                      className="button"
+                      type="submit"
+                      disabled={isPlacingOrder}
+                    >
+                      {isPlacingOrder ? "Processing..." : "Place Order"}
                     </button>
                   </div>
                 </div>
@@ -406,7 +396,7 @@ const Checkout = () => {
                       </div>
                       <div className="flex-grow-1">
                         <h5 className="total">
-                          Rs. {item?.price * item?.quantity}
+                          Rs. {(item?.productId?.price ?? item?.price) * item?.quantity}
                         </h5>
                       </div>
                     </div>
@@ -422,13 +412,13 @@ const Checkout = () => {
               </div>
               <div className="d-flex justify-content-between align-items-center">
                 <p className="mb-0 total">Shipping</p>
-                <p className="mb-0 total-price">Rs. 100</p>
+                <p className="mb-0 total-price">Rs. {SHIPPING_FEE}</p>
               </div>
             </div>
             <div className="d-flex justify-content-between align-items-center border-bootom py-4">
               <h4 className="total">Total</h4>
               <h5 className="total-price">
-                Rs. {totalAmount ? totalAmount + 100 : "0"}
+                Rs. {totalAmount ? totalAmount + SHIPPING_FEE : "0"}
               </h5>
             </div>
           </div>

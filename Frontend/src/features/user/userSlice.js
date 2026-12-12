@@ -35,6 +35,11 @@ export const getuserProductWishlist = createAsyncThunk(
   }
 );
 
+// The thunks reject with the axios error; show the backend's message
+// (e.g. "Only 2 left in stock") instead of a generic one.
+const getServerMessage = (action) =>
+  action.payload?.response?.data?.message || "Something Went Wrong!";
+
 export const addProdToCart = createAsyncThunk(
   "user/cart/add",
   async (cartData, thunkAPI) => {
@@ -84,17 +89,6 @@ export const deleteCartProduct = createAsyncThunk(
   async (data, thunkAPI) => {
     try {
       return await authService.removeProductFromCart(data);
-    } catch (error) {
-      return thunkAPI.rejectWithValue(error);
-    }
-  }
-);
-
-export const createAnOrder = createAsyncThunk(
-  "user/cart/create-order",
-  async (orderDetail, thunkAPI) => {
-    try {
-      return await authService.createOrder(orderDetail);
     } catch (error) {
       return thunkAPI.rejectWithValue(error);
     }
@@ -241,6 +235,7 @@ export const authSlice = createSlice({
         state.isError = true;
         state.isSuccess = false;
         state.message = action.error;
+        toast.error(getServerMessage(action));
       })
       .addCase(getUserCart.pending, (state) => {
         state.isLoading = true;
@@ -296,28 +291,7 @@ export const authSlice = createSlice({
         state.isSuccess = false;
         state.message = action.error;
         if (state.isError) {
-          toast.error("Something Went Wrong!");
-        }
-      })
-      .addCase(createAnOrder.pending, (state) => {
-        state.isLoading = true;
-      })
-      .addCase(createAnOrder.fulfilled, (state, action) => {
-        state.isLoading = false;
-        state.isError = false;
-        state.isSuccess = true;
-        state.orderedProduct = action.payload;
-        if (state.isSuccess) {
-          toast.success("Ordered createad Successfully!");
-        }
-      })
-      .addCase(createAnOrder.rejected, (state, action) => {
-        state.isLoading = false;
-        state.isError = true;
-        state.isSuccess = false;
-        state.message = action.error;
-        if (state.isError) {
-          toast.error("Something Went Wrong!");
+          toast.error(getServerMessage(action));
         }
       })
       .addCase(getOrders.pending, (state) => {
@@ -376,9 +350,13 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = false;
         state.isSuccess = true;
-        state.token = action.payload;
+        // The backend no longer returns the reset token (it only goes by email),
+        // just a generic message that is the same for unknown emails.
         if (state.isSuccess) {
-          toast.success("Forgot Password Email Sent Successfully!");
+          toast.success(
+            action.payload?.message ||
+              "If an account exists for this email, a reset link has been sent."
+          );
         }
       })
       .addCase(forgotPasswordToken.rejected, (state, action) => {

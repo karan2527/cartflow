@@ -15,13 +15,16 @@ const colorRouter = require("./routes/colorRoute");
 const enqRouter = require("./routes/enqRoute");
 const couponRouter = require("./routes/couponRoute");
 const uploadRouter = require("./routes/uploadRoute");
+const paymentWebhookRouter = require("./routes/paymentWebhookRoute");
 const cookieParser = require("cookie-parser");
 const morgan = require("morgan");
 const cors = require("cors");
 
-dbConnect();
 app.use(morgan("dev"));
 app.use(cors());
+// Must come before bodyParser.json(): the webhook needs the raw request body
+// to verify Razorpay's signature.
+app.use("/api/payment", paymentWebhookRouter);
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(cookieParser());
@@ -45,6 +48,25 @@ app.use("/api/upload", uploadRouter);
 
 app.use(notFound);
 app.use(errorHandler);
-app.listen(PORT, () => {
-  console.log(`Server is running  at PORT ${PORT}`);
+// Start accepting requests only once the database is connected, and stop with a
+// clear message if it can't connect, instead of running half-broken.
+const startServer = async () => {
+  try {
+    await dbConnect();
+  } catch (error) {
+    console.error(`Database connection failed: ${error.message}`);
+    process.exit(1);
+  }
+  app.listen(PORT, () => {
+    console.log(`Server is running  at PORT ${PORT}`);
+  });
+};
+
+// A promise rejection nobody handled means the app is in an unknown state:
+// log it and exit so the process manager (nodemon, PM2, the host) restarts it cleanly.
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled promise rejection:", reason);
+  process.exit(1);
 });
+
+startServer();

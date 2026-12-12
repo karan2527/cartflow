@@ -1,28 +1,47 @@
-const { razorpayInstance, razorpayKeyId } = require("../config/razorpay");
+const asyncHandler = require("express-async-handler");
+const { razorpayKeyId } = require("../config/razorpay");
+const {
+  createCheckoutOrder,
+  verifyPayment,
+  handleWebhookEvent,
+} = require("../services/orderService");
 
-const checkout = async (req, res) => {
-  const { amount } = req.body;
-  const option = {
-    amount: amount * 100,
-    currency: "INR",
-  };
-  const order = await razorpayInstance.orders.create(option);
-  res.json({
+// POST /api/user/order/checkout
+// Body: { shippingInfo }. Any amount or price sent by the client is ignored:
+// the total is computed from the user's cart and current product prices.
+const checkout = asyncHandler(async (req, res) => {
+  const { razorpayOrder, order } = await createCheckoutOrder(
+    req.user._id,
+    req.body?.shippingInfo
+  );
+  res.status(201).json({
     success: true,
-    order,
+    order: razorpayOrder,
     keyId: razorpayKeyId,
+    orderId: order._id,
+    totalPrice: order.totalPrice,
   });
-};
+});
 
-const paymentVerification = async (req, res) => {
-  const { razorpayOrderId, razorpayPaymentId } = req.body;
-  res.json({
-    razorpayOrderId,
-    razorpayPaymentId,
-  });
-};
+// POST /api/user/order/paymentVerification
+// Body: { razorpay_order_id, razorpay_payment_id, razorpay_signature } from Razorpay's checkout handler.
+const paymentVerification = asyncHandler(async (req, res) => {
+  const order = await verifyPayment(req.user._id, req.body);
+  res.json({ success: true, order });
+});
+
+// POST /api/payment/webhook (called by Razorpay, not by the browser).
+// req.body is the raw Buffer here: see routes/paymentWebhookRoute.js.
+// Any valid, signed event gets a 200 so Razorpay doesn't keep retrying it;
+// only a bad signature (400) or missing configuration (503) is an error.
+const razorpayWebhook = asyncHandler(async (req, res) => {
+  const result = await handleWebhookEvent(req.body, req.headers["x-razorpay-signature"]);
+  console.log(`Razorpay webhook: ${result.status}${result.reason ? ` (${result.reason})` : ""}`);
+  res.json({ received: true });
+});
 
 module.exports = {
   checkout,
   paymentVerification,
+  razorpayWebhook,
 };

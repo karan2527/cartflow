@@ -71,7 +71,20 @@ const Orders = () => {
             className="form-control form-select"
             id=""
           >
-            <option value="Ordered" disabled selected>
+            {/* Set by the server from the payment result; admins can't pick these. */}
+            <option value="Pending Payment" disabled>
+              Pending Payment
+            </option>
+            <option value="Refund Pending" disabled>
+              Refund Pending
+            </option>
+            <option value="Payment Failed" disabled>
+              Payment Failed
+            </option>
+            <option value="Cancelled" disabled>
+              Cancelled
+            </option>
+            <option value="Ordered" disabled>
               Ordered
             </option>
 
