@@ -26,6 +26,13 @@ const updateOrder = async (data) => {
   return response.data;
 };
 
+// The refund itself is made by a person in the Razorpay dashboard; this only
+// records that it was done.
+const markOrderRefunded = async (id) => {
+  const response = await api.put(`user/order/${id}/refunded`);
+  return response.data;
+};
+
 const getMonthlyOrders = async () => {
   const response = await api.get(
     `user/getMonthWiseOrderIncome`);
@@ -47,6 +54,7 @@ const authService = {
   getMonthlyOrders,
   getYearlyStats,
   updateOrder,
+  markOrderRefunded,
 };
 
 export default authService;

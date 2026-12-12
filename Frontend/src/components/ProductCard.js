@@ -97,9 +97,12 @@ const ProductCard = (props) => {
                     : item?.title?.substr(0, 80) + "..."}
                 </h5>
                 <ReactStars
+                  // Re-mount per product/rating: the widget ignores value changes,
+                  // so a card reused on another page would keep the old stars.
+                  key={`${item?._id}-${item?.totalrating ?? 0}`}
                   count={5}
                   size={24}
-                  value={item?.totalrating}
+                  value={item?.totalrating ?? 0}
                   edit={false}
                   activeColor="#ffd700"
                 />

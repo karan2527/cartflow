@@ -51,9 +51,17 @@ var productSchema = new mongoose.Schema(
         star: Number,
         comment: String,
         postedby: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        // True when the reviewer received this product in a delivered order.
+        // New reviews always are (only buyers may review); old ones aren't marked.
+        verified: { type: Boolean, default: false },
       },
     ],
+    // Average stars, rounded to a whole number for the star widgets.
     totalrating: {
+      type: Number,
+      default: 0,
+    },
+    ratingCount: {
       type: Number,
       default: 0,
     },

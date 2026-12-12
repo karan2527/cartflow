@@ -105,11 +105,36 @@ var orderSchema = new mongoose.Schema(
       type: String,
       default: "Ordered",
     },
+    // The coupon used, copied at checkout (later edits to the coupon don't
+    // change past orders). amount = rupees taken off the items.
+    coupon: {
+      code: { type: String },
+      discount: { type: Number }, // percent
+      amount: { type: Number },
+    },
+    cancelledAt: { type: Date },
+    // Set when a PAID order is cancelled or can't be fulfilled. The admin
+    // refunds in Razorpay, then marks it "refunded".
+    refundStatus: { type: String, enum: ["pending", "refunded"] },
+    refundedAt: { type: Date },
+    // Every status change, for the customer's order timeline.
+    statusHistory: [
+      {
+        _id: false,
+        status: { type: String, required: true },
+        at: { type: Date, required: true },
+        note: { type: String },
+      },
+    ],
   },
   {
     timestamps: true,
   }
 );
+
+// "My orders", "has this user bought X" (reviews) and coupon reuse checks all
+// look orders up by user.
+orderSchema.index({ user: 1, createdAt: -1 });
 
 //Export the model
 module.exports = mongoose.model("Order", orderSchema);

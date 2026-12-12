@@ -15,7 +15,7 @@ const RANGE_OPERATORS = ["gte", "gt", "lte", "lt"];
 const SORT_FIELDS = ["title", "price", "createdAt", "totalrating", "sold"];
 const PROJECTABLE_FIELDS = [
   "title", "slug", "description", "price", "category", "brand", "quantity",
-  "sold", "images", "color", "tags", "totalrating", "ratings", "createdAt", "updatedAt",
+  "sold", "images", "color", "tags", "totalrating", "ratingCount", "ratings", "createdAt", "updatedAt",
 ];
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 100;
@@ -97,7 +97,7 @@ const buildProductQuery = (query) => {
   const limit = query.limit === undefined ? DEFAULT_LIMIT : Math.min(toPositiveInt(query.limit, "limit"), MAX_LIMIT);
   const page = query.page === undefined ? 1 : toPositiveInt(query.page, "page");
 
-  return { filter, sort, fields, limit, skip: (page - 1) * limit };
+  return { filter, sort, fields, limit, page, skip: (page - 1) * limit };
 };
 
 module.exports = { buildProductQuery, escapeRegex, MAX_LIMIT };

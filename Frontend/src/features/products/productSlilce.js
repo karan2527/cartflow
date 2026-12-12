@@ -68,7 +68,15 @@ export const productSlice = createSlice({
         state.isLoading = false;
         state.isError = false;
         state.isSuccess = true;
-        state.product = action.payload;
+        // Paginated replies (store page) carry totals; plain lists don't.
+        if (Array.isArray(action.payload)) {
+          state.product = action.payload;
+          state.pagination = null;
+        } else {
+          const { products, ...pagination } = action.payload || {};
+          state.product = products || [];
+          state.pagination = pagination;
+        }
       })
       .addCase(getAllProducts.rejected, (state, action) => {
         state.isError = true;

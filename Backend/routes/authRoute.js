@@ -30,9 +30,16 @@ const {
   getAllOrders,
   getsingleOrder,
   updateOrder,
+  updateUserRole,
 } = require("../controller/userCtrl");
 const { authMiddleware, isAdmin } = require("../middlewares/authMiddleware");
 const { checkout, paymentVerification } = require("../controller/paymentCtrl");
+const {
+  applyCoupon,
+  getMyOrder,
+  cancelMyOrder,
+  markOrderRefunded,
+} = require("../controller/orderCtrl");
 
 const router = express.Router();
 router.post("/register", createUser);
@@ -44,6 +51,7 @@ router.put("/password", authMiddleware, updatePassword);
 router.post("/login", loginUserCtrl);
 router.post("/admin-login", loginAdmin);
 router.post("/cart", authMiddleware, userCart);
+router.post("/cart/apply-coupon", authMiddleware, applyCoupon);
 router.post("/order/checkout", authMiddleware, checkout);
 router.post("/order/paymentVerification", authMiddleware, paymentVerification);
 
@@ -52,6 +60,9 @@ router.get("/getmyorders", authMiddleware, getMyOrders);
 router.get("/getallorders", authMiddleware, isAdmin, getAllOrders);
 router.get("/getaOrder/:id", authMiddleware, isAdmin, getsingleOrder);
 router.put("/updateOrder/:id", authMiddleware, isAdmin, updateOrder);
+router.get("/order/:id", authMiddleware, getMyOrder);
+router.put("/order/:id/cancel", authMiddleware, cancelMyOrder);
+router.put("/order/:id/refunded", authMiddleware, isAdmin, markOrderRefunded);
 
 router.get("/getMonthWiseOrderIncome", authMiddleware, isAdmin, getMonthWiseOrderIncome);
 router.get("/getyearlyorders", authMiddleware, isAdmin, getYearlyTotalOrder);
@@ -82,5 +93,6 @@ router.put("/edit-user", authMiddleware, updatedUser);
 router.put("/save-address", authMiddleware, saveAddress);
 router.put("/block-user/:id", authMiddleware, isAdmin, blockUser);
 router.put("/unblock-user/:id", authMiddleware, isAdmin, unblockUser);
+router.put("/role/:id", authMiddleware, isAdmin, updateUserRole);
 
 module.exports = router;

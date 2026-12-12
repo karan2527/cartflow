@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 import { BsSearch } from "react-icons/bs";
 import compare from "../images/compare.svg";
@@ -7,19 +7,17 @@ import user from "../images/user.svg";
 import cart from "../images/cart.svg";
 import menu from "../images/menu.svg";
 import { useDispatch, useSelector } from "react-redux";
-import { Typeahead } from "react-bootstrap-typeahead";
+import { AsyncTypeahead } from "react-bootstrap-typeahead";
 import "react-bootstrap-typeahead/css/Typeahead.css";
 import { getAProduct } from "../features/products/productSlilce";
 import { getUserCart } from "../features/user/userSlice";
-import { logout } from "../utils/axiosConfig";
+import api, { logout } from "../utils/axiosConfig";
 
 const Header = () => {
   const dispatch = useDispatch();
   const cartState = useSelector((state) => state?.auth?.cartProducts);
   const authState = useSelector((state) => state?.auth);
   const [total, setTotal] = useState(null);
-  const [paginate, setPaginate] = useState(true);
-  const productState = useSelector((state) => state?.product?.product);
   const navigate = useNavigate();
   const isLoggedIn = Boolean(authState?.user?.token);
 
@@ -28,7 +26,6 @@ const Header = () => {
     if (isLoggedIn) dispatch(getUserCart());
   }, [isLoggedIn, dispatch]);
 
-  const [productOpt, setProductOpt] = useState([]);
   useEffect(() => {
     const sum = (cartState || []).reduce(
       (total, item) => total + Number(item.quantity) * item.price,
@@ -37,14 +34,44 @@ const Header = () => {
     setTotal(sum);
   }, [cartState]);
 
+  // The categories menu lists real categories (it used to list one entry per
+  // product, with duplicates, linking nowhere).
+  const [categories, setCategories] = useState([]);
   useEffect(() => {
-    let data = [];
-    for (let index = 0; index < productState?.length; index++) {
-      const element = productState[index];
-      data.push({ id: index, prod: element?._id, name: element?.title });
-    }
-    setProductOpt(data);
-  }, [productState]);
+    api
+      .get("category")
+      .then((res) => setCategories(res.data.map((c) => c.title)))
+      .catch(() => {});
+  }, []);
+
+  // Search asks the server (?q=...) instead of filtering whatever product
+  // list happened to be loaded in Redux, so it finds every product.
+  // AsyncTypeahead waits until typing pauses (delay) before each request.
+  const [searchOptions, setSearchOptions] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  // useCallback keeps this the same function between renders. The typeahead
+  // rebuilds its debounce timer whenever onSearch changes, so a new function
+  // on every keystroke would cancel each pending search and none would run.
+  const searchProducts = useCallback((query) => {
+    setIsSearching(true);
+    api
+      .get("product", { params: { q: query, limit: 8, fields: "title,price" } })
+      .then((res) => setSearchOptions(res.data.map((p) => ({ prod: p._id, name: p.title }))))
+      .catch(() => setSearchOptions([]))
+      .finally(() => setIsSearching(false));
+  }, []);
+  // Set when a suggestion is picked; the typeahead selects it before our
+  // onKeyDown sees the same Enter press, so Enter then shouldn't also search.
+  // (A time, not true/false: a mouse click picks without an Enter, and a flag
+  // left set would swallow the next real Enter.)
+  const pickedSuggestionAt = useRef(0);
+  // Enter (with no suggestion highlighted) or the search icon shows all
+  // results on the store page.
+  const showAllResults = () => {
+    const query = searchText.trim();
+    if (query) navigate(`/product?q=${encodeURIComponent(query)}`);
+  };
 
   // Ends the session on the server too, so the refresh cookie stops working.
   const handleLogout = async () => {
@@ -82,19 +109,38 @@ const Header = () => {
             </div>
             <div className="col-5">
               <div className="input-group">
-                <Typeahead
-                  id="pagination-example"
-                  onPaginate={() => console.log("Results paginated")}
+                <AsyncTypeahead
+                  id="product-search"
+                  isLoading={isSearching}
+                  minLength={2}
+                  delay={300}
+                  useCache={false}
+                  onSearch={searchProducts}
+                  onInputChange={setSearchText}
                   onChange={(selected) => {
-                    navigate(`/product/${selected[0]?.prod}`);
-                    dispatch(getAProduct(selected[0]?.prod));
+                    if (!selected[0]) return;
+                    pickedSuggestionAt.current = Date.now();
+                    navigate(`/product/${selected[0].prod}`);
+                    dispatch(getAProduct(selected[0].prod));
                   }}
-                  options={productOpt}
-                  paginate={paginate}
-                  labelKey={"name"}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    if (Date.now() - pickedSuggestionAt.current < 200) return;
+                    showAllResults();
+                  }}
+                  options={searchOptions}
+                  labelKey="name"
+                  filterBy={() => true}
+                  emptyLabel="No products found"
                   placeholder="Search for Products here"
                 />
-                <span className="input-group-text p-3" id="basic-addon2">
+                <span
+                  className="input-group-text p-3"
+                  id="basic-addon2"
+                  role="button"
+                  aria-label="Search"
+                  onClick={showAllResults}
+                >
                   <BsSearch className="fs-6" />
                 </span>
               </div>
@@ -184,16 +230,16 @@ const Header = () => {
                       className="dropdown-menu"
                       aria-labelledby="dropdownMenuButton1"
                     >
-                      {productState &&
-                        productState.map((item, index) => {
-                          return (
-                            <li key={index}>
-                              <Link className="dropdown-item text-white" to="">
-                                {item?.category}
-                              </Link>
-                            </li>
-                          );
-                        })}
+                      {categories.map((title) => (
+                        <li key={title}>
+                          <Link
+                            className="dropdown-item text-white"
+                            to={`/product?category=${encodeURIComponent(title)}`}
+                          >
+                            {title}
+                          </Link>
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 </div>

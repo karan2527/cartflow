@@ -7,12 +7,14 @@ const {
 } = require("../services/orderService");
 
 // POST /api/user/order/checkout
-// Body: { shippingInfo }. Any amount or price sent by the client is ignored:
-// the total is computed from the user's cart and current product prices.
+// Body: { shippingInfo, couponCode? }. Any amount, price or discount sent by
+// the client is ignored: the total is computed from the user's cart, current
+// product prices and the coupon as stored in the database.
 const checkout = asyncHandler(async (req, res) => {
   const { razorpayOrder, order } = await createCheckoutOrder(
     req.user._id,
-    req.body?.shippingInfo
+    req.body?.shippingInfo,
+    req.body?.couponCode
   );
   res.status(201).json({
     success: true,
@@ -20,6 +22,7 @@ const checkout = asyncHandler(async (req, res) => {
     keyId: razorpayKeyId,
     orderId: order._id,
     totalPrice: order.totalPrice,
+    totalPriceAfterDiscount: order.totalPriceAfterDiscount,
   });
 });
 

@@ -1,6 +1,5 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import authService from "./authServices";
-import { toast } from "react-toastify";
 import { getErrorMessage } from "../../utils/axiosconfig";
 
 const getUserfromLocalStorage = localStorage.getItem("user")
@@ -51,6 +50,17 @@ export const updateAOrder = createAsyncThunk(
   async (data, thunkAPI) => {
     try {
       return await authService.updateOrder(data);
+    } catch (error) {
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
+    }
+  }
+);
+
+export const markOrderRefunded = createAsyncThunk(
+  "order/mark-refunded",
+  async (id, thunkAPI) => {
+    try {
+      return await authService.markOrderRefunded(id);
     } catch (error) {
       return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
@@ -125,9 +135,7 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isSuccess = true;
         state.updateorder = action.payload;
-        if (state.isSuccess === true) {
-          toast.success("Order Status Changed");
-        }
+        // The Orders page shows the toast (it also needs the server's error message).
       })
       .addCase(updateAOrder.rejected, (state, action) => {
         state.isError = true;

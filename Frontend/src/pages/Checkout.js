@@ -49,6 +49,31 @@ const Checkout = () => {
   const navigate = useNavigate();
   const cartState = useSelector((state) => state?.auth?.cartProducts);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  // Coupon: the code typed, and the server's prices once it is accepted.
+  // The browser never works out the discount itself.
+  const [couponInput, setCouponInput] = useState("");
+  const [quote, setQuote] = useState(null);
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+
+  const applyCoupon = async () => {
+    if (!couponInput.trim()) return;
+    setIsApplyingCoupon(true);
+    try {
+      const { data } = await api.post("user/cart/apply-coupon", { coupon: couponInput });
+      setQuote(data);
+      toast.success(`Coupon ${data.coupon.code} applied: you save Rs. ${data.discountAmount}`);
+    } catch (error) {
+      setQuote(null);
+      toast.error(getErrorMessage(error));
+    } finally {
+      setIsApplyingCoupon(false);
+    }
+  };
+
+  const removeCoupon = () => {
+    setQuote(null);
+    setCouponInput("");
+  };
   const customer = getCustomer();
 
   // Subtotal shown to the user. It is display-only: the backend recalculates
@@ -119,9 +144,15 @@ const Checkout = () => {
     let result;
     try {
       // Only the address is sent. The server prices the cart itself.
-      result = await api.post("user/order/checkout", { shippingInfo });
+      result = await api.post("user/order/checkout", {
+        shippingInfo,
+        couponCode: quote?.coupon?.code,
+      });
     } catch (error) {
       toast.error(getErrorMessage(error));
+      // e.g. the coupon expired or was used meanwhile: drop it so the totals
+      // shown match what a retry would charge.
+      if (quote) removeCoupon();
       setIsPlacingOrder(false);
       return;
     }
@@ -384,22 +415,70 @@ const Checkout = () => {
                   );
                 })}
             </div>
+            <div className="border-bottom py-3">
+              {quote?.coupon ? (
+                <div className="d-flex justify-content-between align-items-center">
+                  <p className="mb-0">
+                    Coupon <strong>{quote.coupon.code}</strong> ({quote.coupon.discount}% off)
+                  </p>
+                  <button type="button" className="btn btn-link p-0" onClick={removeCoupon}>
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <div className="d-flex gap-10">
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="Coupon code"
+                    aria-label="Coupon code"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        applyCoupon();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="button border-0"
+                    onClick={applyCoupon}
+                    disabled={isApplyingCoupon || !couponInput.trim()}
+                  >
+                    {isApplyingCoupon ? "Applying..." : "Apply"}
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="border-bottom py-4">
               <div className="d-flex justify-content-between align-items-center">
                 <p className="total">Subtotal</p>
                 <p className="total-price">
-                  Rs. {totalAmount ? totalAmount : "0"}
+                  Rs. {quote ? quote.itemsTotal : totalAmount || "0"}
                 </p>
               </div>
+              {quote?.coupon && (
+                <div className="d-flex justify-content-between align-items-center">
+                  <p className="total">Discount</p>
+                  <p className="total-price text-success">- Rs. {quote.discountAmount}</p>
+                </div>
+              )}
               <div className="d-flex justify-content-between align-items-center">
                 <p className="mb-0 total">Shipping</p>
-                <p className="mb-0 total-price">Rs. {SHIPPING_FEE}</p>
+                <p className="mb-0 total-price">Rs. {quote ? quote.shippingFee : SHIPPING_FEE}</p>
               </div>
             </div>
             <div className="d-flex justify-content-between align-items-center border-bootom py-4">
               <h4 className="total">Total</h4>
               <h5 className="total-price">
-                Rs. {totalAmount ? totalAmount + SHIPPING_FEE : "0"}
+                Rs.{" "}
+                {quote
+                  ? quote.totalPriceAfterDiscount
+                  : totalAmount
+                  ? totalAmount + SHIPPING_FEE
+                  : "0"}
               </h5>
             </div>
           </div>

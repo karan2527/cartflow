@@ -1,4 +1,5 @@
 const Product = require("../models/productModel");
+const Order = require("../models/orderModel");
 const User = require("../models/userModel");
 const asyncHandler = require("express-async-handler");
 const slugify = require("slugify");
@@ -62,14 +63,16 @@ const getaProduct = asyncHandler(async (req, res) => {
 });
 
 // GET /api/product?brand=&category=&tags=&color=&price[gte]=&price[lte]=&q=&sort=&fields=&page=&limit=
+// Without ?page the reply is a plain array (as before), so the home page,
+// admin lists etc. keep working. With ?page it is
+// { products, total, page, pages, limit } for paginated pages like the store.
 const getAllProduct = asyncHandler(async (req, res) => {
-  const { filter, sort, fields, limit, skip } = buildProductQuery(req.query);
-  const products = await Product.find(filter)
-    .sort(sort)
-    .select(fields)
-    .skip(skip)
-    .limit(limit);
-  res.json(products);
+  const { filter, sort, fields, limit, skip, page } = buildProductQuery(req.query);
+  const findProducts = () => Product.find(filter).sort(sort).select(fields).skip(skip).limit(limit);
+  if (req.query.page === undefined) return res.json(await findProducts());
+
+  const [products, total] = await Promise.all([findProducts(), Product.countDocuments(filter)]);
+  res.json({ products, total, page, pages: Math.max(1, Math.ceil(total / limit)), limit });
 });
 const addToWishlist = asyncHandler(async (req, res) => {
   const { _id } = req.user;
@@ -101,24 +104,37 @@ const rating = asyncHandler(async (req, res) => {
   const product = await Product.findById(prodId);
   if (!product) throw new ApiError(404, "Product not found");
 
+  // Verified purchases only: the user must have received this product in a
+  // delivered order. Stops fake reviews from accounts that never bought it.
+  const hasReceivedIt = await Order.exists({
+    user: _id,
+    orderStatus: "Delivered",
+    "orderItems.product": prodId,
+  });
+  if (!hasReceivedIt) {
+    throw new ApiError(403, "Only customers who have received this product can review it");
+  }
+
   // Update this user's existing rating on THIS product, or add a new one.
   // (Before, the update matched on the rating sub-document alone, without the
   // product id, and crashed with a 500 if the product didn't exist: B11.)
   const updated = await Product.updateOne(
     { _id: prodId, "ratings.postedby": _id },
-    { $set: { "ratings.$.star": stars, "ratings.$.comment": comment } }
+    { $set: { "ratings.$.star": stars, "ratings.$.comment": comment, "ratings.$.verified": true } }
   );
   if (updated.matchedCount === 0) {
     await Product.updateOne(
       { _id: prodId },
-      { $push: { ratings: { star: stars, comment, postedby: _id } } }
+      { $push: { ratings: { star: stars, comment, postedby: _id, verified: true } } }
     );
   }
 
   const fresh = await Product.findById(prodId);
   const total = fresh.ratings.reduce((sum, r) => sum + r.star, 0);
-  fresh.totalrating = fresh.ratings.length ? Math.round(total / fresh.ratings.length) : 0;
+  fresh.ratingCount = fresh.ratings.length;
+  fresh.totalrating = fresh.ratingCount ? Math.round(total / fresh.ratingCount) : 0;
   await fresh.save();
+  await fresh.populate("ratings.postedby", "firstname lastname");
   res.json(fresh);
 });
 

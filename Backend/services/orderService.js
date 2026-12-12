@@ -5,7 +5,8 @@ const Cart = require("../models/cartModel");
 const Order = require("../models/orderModel");
 const Product = require("../models/productModel");
 const ApiError = require("../utils/ApiError");
-const { SHIPPING_FEE } = require("../config/constants");
+const { findUsableCoupon, priceOrder } = require("./couponService");
+const { sendOrderConfirmation, sendOrderCancelled } = require("./orderEmailService");
 const {
   razorpayInstance,
   razorpayKeySecret,
@@ -20,10 +21,40 @@ const {
 const ORDER_STATUS = {
   PENDING_PAYMENT: "Pending Payment",
   ORDERED: "Ordered",
+  PROCESSED: "Processed",
+  SHIPPED: "Shipped",
+  OUT_FOR_DELIVERY: "Out for Delivery",
+  DELIVERED: "Delivered",
   REFUND_PENDING: "Refund Pending",
   PAYMENT_FAILED: "Payment Failed",
   CANCELLED: "Cancelled",
 };
+
+// Statuses an admin may set by hand on a paid order (the rest are set by the
+// payment flow). "Cancelled" goes through cancelOrder so stock is restored.
+const ADMIN_SETTABLE_STATUSES = [
+  ORDER_STATUS.ORDERED,
+  ORDER_STATUS.PROCESSED,
+  ORDER_STATUS.SHIPPED,
+  ORDER_STATUS.OUT_FOR_DELIVERY,
+  ORDER_STATUS.DELIVERED,
+  ORDER_STATUS.CANCELLED,
+];
+
+// A customer can cancel until the parcel leaves the warehouse.
+const CANCELLABLE_STATUSES = [
+  ORDER_STATUS.PENDING_PAYMENT,
+  ORDER_STATUS.PAYMENT_FAILED,
+  ORDER_STATUS.ORDERED,
+  ORDER_STATUS.PROCESSED,
+];
+
+// What Razorpay must charge for this order. Orders from before coupons existed
+// have totalPriceAfterDiscount equal to totalPrice, so this works for them too.
+const payableAmount = (order) => order.totalPriceAfterDiscount ?? order.totalPrice;
+
+// One entry per status change, shown to the customer as a timeline.
+const historyEntry = (status, note) => ({ status, at: new Date(), ...(note ? { note } : {}) });
 
 // Unpaid orders older than this are expired when the same user checks out again.
 const PENDING_ORDER_TTL_MS = 30 * 60 * 1000;
@@ -110,43 +141,58 @@ const expireStalePendingOrders = (userId) =>
       paymentStatus: { $in: ["pending", "failed"] },
       createdAt: { $lt: new Date(Date.now() - PENDING_ORDER_TTL_MS) },
     },
-    { $set: { paymentStatus: "expired", orderStatus: ORDER_STATUS.CANCELLED } }
+    {
+      $set: { paymentStatus: "expired", orderStatus: ORDER_STATUS.CANCELLED },
+      $push: { statusHistory: historyEntry(ORDER_STATUS.CANCELLED, "Not paid in time") },
+    }
   );
 
-const createCheckoutOrder = async (userId, shippingInfo) => {
-  const cleanShipping = validateShippingInfo(shippingInfo);
-  await expireStalePendingOrders(userId);
-  const cartItems = await loadPurchasableCart(userId);
-
-  // Snapshot each line with the CURRENT database price. Prices sent by the
-  // client (or stored in the cart earlier) are never used.
-  const orderItems = cartItems.map((item) => ({
+// Snapshot each line with the CURRENT database price. Prices sent by the
+// client (or stored in the cart earlier) are never used.
+const toOrderItems = (cartItems) =>
+  cartItems.map((item) => ({
     product: item.productId._id,
     color: item.color,
     quantity: item.quantity,
     price: item.productId.price,
   }));
-  const itemsTotal = orderItems.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
-  const totalPrice = itemsTotal + SHIPPING_FEE;
+
+// Used by the "Apply coupon" button: the same pricing as checkout, without
+// creating anything, so the total the customer sees is the one they pay.
+const previewCartTotals = async (userId, couponCode) => {
+  const cartItems = await loadPurchasableCart(userId);
+  const coupon = couponCode ? await findUsableCoupon(userId, couponCode) : null;
+  return priceOrder(toOrderItems(cartItems), coupon);
+};
+
+const createCheckoutOrder = async (userId, shippingInfo, couponCode) => {
+  const cleanShipping = validateShippingInfo(shippingInfo);
+  await expireStalePendingOrders(userId);
+  const cartItems = await loadPurchasableCart(userId);
+  // Re-checked here even if the customer applied it a minute ago: it may have
+  // expired or been used on another order since.
+  const coupon = couponCode ? await findUsableCoupon(userId, couponCode) : null;
+
+  const orderItems = toOrderItems(cartItems);
+  const pricing = priceOrder(orderItems, coupon);
 
   const order = new Order({
     user: userId,
     shippingInfo: cleanShipping,
     orderItems,
-    shippingFee: SHIPPING_FEE,
-    totalPrice,
-    totalPriceAfterDiscount: totalPrice,
+    shippingFee: pricing.shippingFee,
+    totalPrice: pricing.totalPrice,
+    totalPriceAfterDiscount: pricing.totalPriceAfterDiscount,
+    coupon: pricing.coupon,
     paymentStatus: "pending",
     orderStatus: ORDER_STATUS.PENDING_PAYMENT,
+    statusHistory: [historyEntry(ORDER_STATUS.PENDING_PAYMENT)],
   });
 
   // Razorpay works in paise (integer). Our order id is the receipt so the
   // payment can be matched to our order in the Razorpay dashboard.
   const razorpayOrder = await razorpayInstance.orders.create({
-    amount: Math.round(totalPrice * 100),
+    amount: Math.round(payableAmount(order) * 100),
     currency: "INR",
     receipt: order._id.toString(),
   });
@@ -247,11 +293,14 @@ const fulfilPaidOrder = async (orderId, userId, razorpayPaymentId) =>
         );
       }
       order.orderStatus = ORDER_STATUS.REFUND_PENDING;
+      order.refundStatus = "pending";
+      order.statusHistory.push(historyEntry(ORDER_STATUS.REFUND_PENDING, "Item sold out"));
       await order.save({ session });
       return { order, outOfStock: true };
     }
 
     order.orderStatus = ORDER_STATUS.ORDERED;
+    order.statusHistory.push(historyEntry(ORDER_STATUS.ORDERED, "Payment received"));
     await order.save({ session });
     await Cart.deleteMany({ userId }, { session });
     return { order, outOfStock: false };
@@ -295,7 +344,14 @@ const verifyPayment = async (userId, body) => {
 const completePayment = async (order, razorpayPaymentId) => {
   if (order.paymentStatus !== "paid") {
     const result = await fulfilPaidOrder(order._id, order.user, razorpayPaymentId);
-    if (!result.alreadyProcessed) return result;
+    if (!result.alreadyProcessed) {
+      // Only the request that won the atomic pending -> paid claim gets here, so
+      // the email goes out exactly once even if the browser and the webhook
+      // both report the payment. Not awaited: a mail problem must never fail
+      // (or slow down) a payment that has already succeeded.
+      if (!result.outOfStock) sendOrderConfirmation(result.order._id);
+      return result;
+    }
   }
   const current = await Order.findById(order._id);
   return {
@@ -350,7 +406,7 @@ const handleWebhookEvent = async (rawBody, signature) => {
   }
 
   // The amount Razorpay captured must be exactly what we asked for.
-  const expectedPaise = Math.round(order.totalPrice * 100);
+  const expectedPaise = Math.round(payableAmount(order) * 100);
   if (payment?.amount !== expectedPaise) {
     console.error(
       `Webhook amount mismatch for order ${order._id}: got ${payment?.amount}, expected ${expectedPaise}`
@@ -366,9 +422,119 @@ const handleWebhookEvent = async (rawBody, signature) => {
   return { status: result.alreadyProcessed ? "already processed" : "fulfilled" };
 };
 
+// Cancels an order and, for a paid order, puts its items back in stock.
+// userId is the customer (they can only cancel their own orders); pass null
+// when an admin cancels. Money is NOT refunded automatically: the order is
+// marked refundStatus "pending" and the admin refunds it in Razorpay, then
+// clicks "Mark refunded". (Automatic refunds via the Razorpay API are a
+// possible next step; doing it by hand keeps a person in the loop for money.)
+const cancelOrder = async (orderId, userId, cancelledBy = "customer") => {
+  if (!mongoose.isValidObjectId(orderId)) throw new ApiError(400, "Invalid order id");
+  const ownerFilter = userId ? { user: userId } : {};
+  const order = await Order.findOne({ _id: orderId, ...ownerFilter });
+  // 404 (not 403) for someone else's order: don't reveal that it exists.
+  if (!order) throw new ApiError(404, "Order not found");
+  if (!CANCELLABLE_STATUSES.includes(order.orderStatus)) {
+    throw new ApiError(
+      409,
+      order.orderStatus === ORDER_STATUS.CANCELLED
+        ? "This order is already cancelled"
+        : `This order can't be cancelled: it is ${order.orderStatus.toLowerCase()}`
+    );
+  }
+  const entry = historyEntry(ORDER_STATUS.CANCELLED, `Cancelled by ${cancelledBy}`);
+
+  if (order.paymentStatus !== "paid") {
+    // Nothing was charged and no stock was taken. The condition on
+    // paymentStatus means a payment completing at the same moment wins.
+    const updated = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: { $ne: "paid" }, orderStatus: { $in: CANCELLABLE_STATUSES } },
+      {
+        $set: { orderStatus: ORDER_STATUS.CANCELLED, paymentStatus: "expired", cancelledAt: new Date() },
+        $push: { statusHistory: entry },
+      },
+      { returnDocument: "after" }
+    );
+    if (!updated) throw new ApiError(409, "This order changed just now. Please refresh and try again.");
+    return updated;
+  }
+
+  const cancelled = await runInTransaction(async (session) => {
+    // Atomic claim, like payment: only one request can move this order to
+    // Cancelled, so stock is put back exactly once even on a double click.
+    const claimed = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: "paid", orderStatus: { $in: CANCELLABLE_STATUSES } },
+      {
+        $set: { orderStatus: ORDER_STATUS.CANCELLED, cancelledAt: new Date(), refundStatus: "pending" },
+        $push: { statusHistory: entry },
+      },
+      { returnDocument: "after", session }
+    );
+    if (!claimed) return null;
+    for (const item of claimed.orderItems) {
+      // A product deleted since then simply matches nothing.
+      await Product.updateOne(
+        { _id: item.product },
+        { $inc: { quantity: item.quantity, sold: -item.quantity } },
+        { session }
+      );
+    }
+    return claimed;
+  });
+  if (!cancelled) throw new ApiError(409, "This order changed just now. Please refresh and try again.");
+  sendOrderCancelled(cancelled._id); // not awaited, see completePayment
+  return cancelled;
+};
+
+// Admin changes the status of a paid order (Processed, Shipped, ...).
+const updateOrderStatus = async (orderId, status) => {
+  if (!mongoose.isValidObjectId(orderId)) throw new ApiError(400, "Invalid order id");
+  if (!ADMIN_SETTABLE_STATUSES.includes(status)) {
+    throw new ApiError(400, `Status must be one of: ${ADMIN_SETTABLE_STATUSES.join(", ")}`);
+  }
+  if (status === ORDER_STATUS.CANCELLED) return cancelOrder(orderId, null, "store");
+
+  const order = await Order.findById(orderId);
+  if (!order) throw new ApiError(404, "Order not found");
+  // Only paid orders move through fulfilment. Unpaid, cancelled and
+  // refund-pending orders are controlled by the payment/cancel flows
+  // (re-opening a cancelled order would sell stock that was already put back).
+  const isPaid = !order.paymentStatus || order.paymentStatus === "paid";
+  const closed = [ORDER_STATUS.CANCELLED, ORDER_STATUS.REFUND_PENDING].includes(order.orderStatus);
+  if (!isPaid || closed) {
+    throw new ApiError(409, "This order can't be updated: it is unpaid, cancelled or awaiting a refund");
+  }
+  if (order.orderStatus !== status) {
+    order.orderStatus = status;
+    order.statusHistory.push(historyEntry(status));
+    await order.save();
+  }
+  return order;
+};
+
+// Admin confirms the money was returned (after refunding in Razorpay).
+const markRefunded = async (orderId) => {
+  if (!mongoose.isValidObjectId(orderId)) throw new ApiError(400, "Invalid order id");
+  const order = await Order.findOneAndUpdate(
+    { _id: orderId, refundStatus: "pending" },
+    { $set: { refundStatus: "refunded", refundedAt: new Date() }, $push: { statusHistory: historyEntry("Refunded") } },
+    { returnDocument: "after" }
+  );
+  if (!order) {
+    if (!(await Order.exists({ _id: orderId }))) throw new ApiError(404, "Order not found");
+    throw new ApiError(409, "This order has no refund pending");
+  }
+  return order;
+};
+
 module.exports = {
   ORDER_STATUS,
+  CANCELLABLE_STATUSES,
   createCheckoutOrder,
+  previewCartTotals,
+  cancelOrder,
+  updateOrderStatus,
+  markRefunded,
   verifyPayment,
   handleWebhookEvent,
   isValidPaymentSignature,

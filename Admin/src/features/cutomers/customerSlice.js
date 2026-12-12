@@ -12,6 +12,28 @@ export const getUsers = createAsyncThunk(
     }
   }
 );
+export const setUserBlocked = createAsyncThunk(
+  "customer/set-blocked",
+  async (data, thunkAPI) => {
+    try {
+      return await customerService.setBlocked(data);
+    } catch (error) {
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
+    }
+  }
+);
+
+export const setUserRole = createAsyncThunk(
+  "customer/set-role",
+  async (data, thunkAPI) => {
+    try {
+      return await customerService.setRole(data);
+    } catch (error) {
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
+    }
+  }
+);
+
 const initialState = {
   customers: [],
   isError: false,

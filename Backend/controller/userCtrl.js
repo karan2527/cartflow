@@ -31,6 +31,7 @@ const validatePasswordStrength = (password) => {
 const ORDER_USER_FIELDS = "firstname lastname email mobile";
 const jwt = require("jsonwebtoken");
 const sendEmail = require("./emailCtrl");
+const { updateOrderStatus } = require("../services/orderService");
 const { createPasswordResetToken } = require("../models/userModel");
 
 // Create a User ----------------------------------------------
@@ -263,32 +264,66 @@ const getaUser = asyncHandler(async (req, res) => {
 
 // Get a single user
 
-const deleteaUser = asyncHandler(async (req, res) => {
+// Admin actions on accounts. Guards, checked on the server:
+// - an admin can't block, delete or demote THEMSELVES (they'd lock themselves out)
+// - the last active admin can't be removed, blocked or demoted (nobody could
+//   manage the store any more)
+const ROLES = ["user", "admin"];
+
+const loadTargetUser = async (req) => {
   const { id } = req.params;
   validateMongoDbId(id);
+  if (id === req.user._id.toString()) {
+    throw new ApiError(400, "You can't do this to your own account");
+  }
+  const target = await User.findById(id);
+  if (!target) throw new ApiError(404, "User not found");
+  return target;
+};
 
-  const deleteaUser = await User.findByIdAndDelete(id);
-  if (!deleteaUser) throw new ApiError(404, "User not found");
-  res.json({
-    deleteaUser,
+const ensureAnotherAdminRemains = async (target) => {
+  if (target.role !== "admin") return;
+  const otherAdmins = await User.countDocuments({
+    _id: { $ne: target._id },
+    role: "admin",
+    isBlocked: { $ne: true },
   });
+  if (otherAdmins === 0) throw new ApiError(409, "The store needs at least one active admin");
+};
+
+const deleteaUser = asyncHandler(async (req, res) => {
+  const target = await loadTargetUser(req);
+  await ensureAnotherAdminRemains(target);
+  await User.deleteOne({ _id: target._id });
+  res.json({ deleteaUser: target });
 });
 
 const blockUser = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  validateMongoDbId(id);
-
+  const target = await loadTargetUser(req);
+  await ensureAnotherAdminRemains(target);
+  // Also drop the stored refresh token, so the blocked user is logged out now
+  // instead of when their access token expires. (authMiddleware rejects
+  // blocked users on every request as well.)
   const blockusr = await User.findByIdAndUpdate(
-    id,
-    {
-      isBlocked: true,
-    },
-    {
-      returnDocument: "after",
-    }
+    target._id,
+    { $set: { isBlocked: true }, $unset: { refreshToken: 1 } },
+    { returnDocument: "after" }
   );
-  if (!blockusr) throw new ApiError(404, "User not found");
   res.json(blockusr);
+});
+
+// PUT /api/user/role/:id   Body: { role: "user" | "admin" }
+const updateUserRole = asyncHandler(async (req, res) => {
+  const { role } = req.body || {};
+  if (!ROLES.includes(role)) throw new ApiError(400, `Role must be one of: ${ROLES.join(", ")}`);
+  const target = await loadTargetUser(req);
+  if (target.role === "admin" && role !== "admin") await ensureAnotherAdminRemains(target);
+  const updated = await User.findByIdAndUpdate(
+    target._id,
+    { $set: { role } },
+    { returnDocument: "after", runValidators: true }
+  );
+  res.json(updated);
 });
 
 const unblockUser = asyncHandler(async (req, res) => {
@@ -508,6 +543,7 @@ const updateProductQuantityFromCart = asyncHandler(async (req, res) => {
 const getMyOrders = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   const orders = await Order.find({ user: _id })
+    .sort({ createdAt: -1 }) // newest first
     .populate("user", ORDER_USER_FIELDS)
     .populate("orderItems.product")
     .populate("orderItems.color");
@@ -539,38 +575,22 @@ const getsingleOrder = asyncHandler(async (req, res) => {
   });
 });
 
+// The rules (which statuses, cancel = restock) live in the order service.
 const updateOrder = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  if (!mongoose.isValidObjectId(id)) {
-    throw new ApiError(400, "Invalid order id");
-  }
-  const orders = await Order.findById(id);
-  if (!orders) {
-    throw new ApiError(404, "Order not found");
-  }
-  // Only paid orders can move on to Processed/Shipped/Delivered. Unpaid orders
-  // and orders waiting for a refund are controlled by the payment flow.
-  const isPaid = !orders.paymentStatus || orders.paymentStatus === "paid";
-  if (!isPaid || orders.orderStatus === "Refund Pending") {
-    throw new ApiError(409, "This order can't be updated: it is unpaid or awaiting a refund");
-  }
-  orders.orderStatus = req.body.status;
-  await orders.save();
-  res.json({
-    orders,
-  });
+  const orders = await updateOrderStatus(req.params.id, req.body?.status);
+  res.json({ orders });
 });
 
 // Revenue reports count only paid orders (not pending, failed or expired ones).
 // Orders saved before paymentStatus existed have no value and were only created
 // after payment, so they count too.
-// Orders waiting for a refund are excluded.
+// Orders waiting for a refund, and cancelled ones, are excluded.
 const paidOrdersSince = (startDate) => ({
   $match: {
     createdAt: { $gte: startDate, $lte: new Date() },
     // $in with null also matches old orders that have no paymentStatus field.
     paymentStatus: { $in: ["paid", null] },
-    orderStatus: { $ne: "Refund Pending" },
+    orderStatus: { $nin: ["Refund Pending", "Cancelled"] },
   },
 });
 
@@ -624,6 +644,7 @@ module.exports = {
   updatedUser,
   blockUser,
   unblockUser,
+  updateUserRole,
   handleRefreshToken,
   logout,
   updatePassword,

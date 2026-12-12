@@ -24,6 +24,7 @@ import Checkout from "./pages/Checkout";
 import { PrivateRoutes } from "./routing/PrivateRoutes";
 import { OpenRoutes } from "./routing/OpenRoutes";
 import Orders from "./pages/Orders";
+import OrderDetail from "./pages/OrderDetail";
 import Profile from "./pages/Profile";
 
 function App() {
@@ -52,6 +53,14 @@ function App() {
               element={
                 <PrivateRoutes>
                   <Orders />
+                </PrivateRoutes>
+              }
+            />
+            <Route
+              path="my-orders/:id"
+              element={
+                <PrivateRoutes>
+                  <OrderDetail />
                 </PrivateRoutes>
               }
             />

@@ -18,7 +18,7 @@ import { toast } from "react-toastify";
 import { addProdToCart, getUserCart } from "../features/user/userSlice";
 import { toSafeHtml } from "../utils/sanitizeHtml";
 import { getProductImage } from "../utils/productImage";
-import { getStoredUser } from "../utils/axiosConfig";
+import api, { getStoredUser } from "../utils/axiosConfig";
 
 const SingleProduct = () => {
   const [color, setColor] = useState(null);
@@ -78,7 +78,32 @@ const SingleProduct = () => {
     img: getProductImage(productState),
   };
 
-  const [orderedProduct, setorderedProduct] = useState(true);
+  // Only customers with a DELIVERED order containing this product may review it.
+  // The backend enforces this (403); here we only decide what to show:
+  // "unknown" while checking, then true/false. Logged-out users see a login hint.
+  const [canReview, setCanReview] = useState(null);
+  useEffect(() => {
+    if (!isLoggedIn || !getProductId) return;
+    let cancelled = false;
+    api
+      .get("user/getmyorders")
+      .then((res) => {
+        const orders = res.data?.orders || [];
+        const bought = orders.some(
+          (order) =>
+            order.orderStatus === "Delivered" &&
+            order.orderItems?.some((item) => (item.product?._id || item.product) === getProductId)
+        );
+        if (!cancelled) setCanReview(bought);
+      })
+      .catch(() => !cancelled && setCanReview(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn, getProductId]);
+  const myReview = productState?.ratings?.find(
+    (r) => (r.postedby?._id || r.postedby) === getStoredUser()?._id
+  );
   const copyToClipboard = (text) => {
     var textField = document.createElement("textarea");
     textField.innerText = text;
@@ -112,7 +137,7 @@ const SingleProduct = () => {
     if (star === null) {
       toast.error("Please add star rating");
       return false;
-    } else if (comment === null) {
+    } else if (!comment?.trim()) {
       toast.error("Please Write Review About the Product");
       return false;
     } else {
@@ -156,14 +181,17 @@ const SingleProduct = () => {
                 <p className="price"> Rs. {productState?.price}/-</p>
                 <div className="d-flex align-items-center gap-10">
                   <ReactStars
+                    // The widget only reads value when it first mounts (before the
+                    // product has loaded); a changing key re-mounts it with the real average.
+                    key={`top-${getProductId}-${productState?.totalrating ?? 0}`}
                     count={5}
                     size={24}
-                    value={productState?.totalrating.toString()}
+                    value={productState?.totalrating ?? 0}
                     edit={false}
                     activeColor="#ffd700"
                   />
                   <p className="mb-0 t-review">
-                    ( {productState?.ratings?.length} Reviews )
+                    ( {productState?.ratingCount ?? productState?.ratings?.length ?? 0} Reviews )
                   </p>
                 </div>
                 <a className="review-btn" href="#review">
@@ -324,27 +352,31 @@ const SingleProduct = () => {
                   <h4 className="mb-2">Customer Reviews</h4>
                   <div className="d-flex align-items-center gap-10">
                     <ReactStars
+                      key={`avg-${getProductId}-${productState?.totalrating ?? 0}`}
                       count={5}
                       size={24}
-                      value={productState?.totalrating?.toString()}
+                      value={productState?.totalrating ?? 0}
                       edit={false}
                       activeColor="#ffd700"
                     />
                     <p className="mb-0">
-                      Based on {productState?.ratings?.length} Reviews
+                      Based on {productState?.ratingCount ?? productState?.ratings?.length ?? 0}{" "}
+                      {(productState?.ratingCount ?? productState?.ratings?.length) === 1 ? "Review" : "Reviews"}
                     </p>
                   </div>
                 </div>
-                {orderedProduct && (
-                  <div>
-                    <a className="text-dark text-decoration-underline" href="">
-                      Write a Review
-                    </a>
-                  </div>
-                )}
               </div>
+              {!isLoggedIn ? (
+                <p className="py-4 mb-0">
+                  Please log in to review this product. Only customers who received it can leave a review.
+                </p>
+              ) : canReview === null ? null : !canReview ? (
+                <p className="py-4 mb-0 text-muted">
+                  Only customers who have received this product can review it.
+                </p>
+              ) : (
               <div className="review-form py-4">
-                <h4>Write a Review</h4>
+                <h4>{myReview ? "Update your review" : "Write a Review"}</h4>
 
                 <div>
                   <ReactStars
@@ -377,17 +409,22 @@ const SingleProduct = () => {
                     className="button border-0"
                     type="button"
                   >
-                    Submit Review
+                    {myReview ? "Update Review" : "Submit Review"}
                   </button>
                 </div>
               </div>
+              )}
               <div className="reviews mt-4">
                 {productState &&
                   productState.ratings?.map((item, index) => {
                     return (
-                      <div className="review">
+                      <div className="review" key={item?._id || index}>
                         <div className="d-flex gap-10 align-items-center">
-                          <h6 className="mb-0">user</h6>
+                          <h6 className="mb-0">
+                            {item?.postedby?.firstname
+                              ? `${item.postedby.firstname} ${item.postedby.lastname?.[0] || ""}`.trim()
+                              : "Customer"}
+                          </h6>
                           <ReactStars
                             count={5}
                             size={24}
@@ -396,6 +433,11 @@ const SingleProduct = () => {
                             activeColor="#ffd700"
                           />
                         </div>
+                        {item?.verified && (
+                          <span className="badge bg-success-subtle text-success border border-success">
+                            ✓ Verified purchase
+                          </span>
+                        )}
                         <p className="mt-3">{item?.comment}</p>
                       </div>
                     );
