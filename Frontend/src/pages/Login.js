@@ -1,12 +1,12 @@
-import React, { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React from "react";
+import { Link } from "react-router-dom";
 import BreadCrumb from "../components/BreadCrumb";
 import Meta from "../components/Meta";
 import Container from "../components/Container";
 import CustomInput from "../components/CustomInput";
 import { useFormik } from "formik";
 import * as yup from "yup";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import { loginUser } from "../features/user/userSlice";
 
 let loginSchema = yup.object({
@@ -19,28 +19,22 @@ let loginSchema = yup.object({
 });
 
 const Login = () => {
-  const authState = useSelector((state) => state.auth);
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const formik = useFormik({
     initialValues: {
       email: "",
       password: "",
     },
     validationSchema: loginSchema,
+    // Leave the page only after the server accepted the login. (Before, an
+    // effect watched the whole auth state and could redirect on stale data.)
     onSubmit: (values) => {
-      dispatch(loginUser(values));
-
-      // setTimeout(() => {
-      //   window.location.reload();
-      // }, 1000);
+      dispatch(loginUser(values))
+        .unwrap()
+        .then(() => window.location.assign("/"))
+        .catch(() => {}); // the slice shows the error toast
     },
   });
-  useEffect(() => {
-    if (authState.user !== null && authState.isError === false) {
-      window.location.href = "/";
-    }
-  }, [authState]);
 
   return (
     <>

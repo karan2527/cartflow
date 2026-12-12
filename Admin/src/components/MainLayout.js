@@ -20,6 +20,7 @@ import { SiBrandfolder } from "react-icons/si";
 import { BiCategoryAlt } from "react-icons/bi";
 import { Layout, Menu, theme } from "antd";
 import { useNavigate } from "react-router-dom";
+import { logout } from "../utils/axiosconfig";
 const { Header, Sider, Content } = Layout;
 const MainLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
@@ -42,8 +43,8 @@ const MainLayout = () => {
           defaultSelectedKeys={[""]}
           onClick={({ key }) => {
             if (key === "signout") {
-              localStorage.clear();
-              window.location.reload();
+              // Ends the session on the server too (refresh cookie revoked).
+              logout().then(() => window.location.assign("/"));
             } else {
               navigate(key);
             }

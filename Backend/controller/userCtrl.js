@@ -149,6 +149,7 @@ const loginAdmin = asyncHandler(async (req, res) => {
       lastname: findAdmin?.lastname,
       email: findAdmin?.email,
       mobile: findAdmin?.mobile,
+      role: findAdmin.role, // lets the admin app guard its routes (UX only)
       token: generateToken(findAdmin?._id),
     });
   } else {

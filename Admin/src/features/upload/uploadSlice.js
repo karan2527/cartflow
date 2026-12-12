@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import uploadService from "./uploadService";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 export const uploadImg = createAsyncThunk(
   "upload/images",
@@ -11,7 +12,7 @@ export const uploadImg = createAsyncThunk(
       }
       return await uploadService.uploadImg(formData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -21,7 +22,7 @@ export const delImg = createAsyncThunk(
     try {
       return await uploadService.deleteImg(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -51,7 +52,7 @@ export const uploadSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(delImg.pending, (state) => {
         state.isLoading = true;

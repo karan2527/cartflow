@@ -1,15 +1,13 @@
-import axios from "axios";
-import { base_url, config } from "../../utils/axiosConfig";
-
+import api from "../../utils/axiosConfig";
 const getBlogs = async () => {
-  const response = await axios.get(`${base_url}blog`);
+  const response = await api.get(`blog`);
   if (response.data) {
     return response.data;
   }
 };
 
 const getBlog = async (id) => {
-  const response = await axios.get(`${base_url}blog/${id}`);
+  const response = await api.get(`blog/${id}`);
   if (response.data) {
     return response.data;
   }

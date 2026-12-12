@@ -1,12 +1,13 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { toast } from "react-toastify";
 import { blogService } from "./blogService";
+import { getErrorMessage } from "../../utils/axiosConfig";
 
-export const getAllBlogs = createAsyncThunk("blogs/get", async (thunkAPI) => {
+export const getAllBlogs = createAsyncThunk("blogs/get", async (_, thunkAPI) => {
   try {
     return await blogService.getBlogs();
   } catch (error) {
-    return thunkAPI.rejectWithValue(error);
+    return thunkAPI.rejectWithValue(getErrorMessage(error));
   }
 });
 
@@ -14,7 +15,7 @@ export const getABlog = createAsyncThunk("blog/get", async (id, thunkAPI) => {
   try {
     return await blogService.getBlog(id);
   } catch (error) {
-    return thunkAPI.rejectWithValue(error);
+    return thunkAPI.rejectWithValue(getErrorMessage(error));
   }
 });
 
@@ -45,7 +46,7 @@ export const blogSlice = createSlice({
         state.isError = true;
         state.isLoading = false;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(getABlog.pending, (state) => {
         state.isLoading = true;
@@ -60,7 +61,7 @@ export const blogSlice = createSlice({
         state.isError = true;
         state.isLoading = false;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       });
   },
 });

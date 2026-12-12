@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { toast } from "react-toastify";
 import { productSevice } from "./productService";
+import { getErrorMessage } from "../../utils/axiosConfig";
 
 export const getAllProducts = createAsyncThunk(
   "product/get",
@@ -8,7 +9,7 @@ export const getAllProducts = createAsyncThunk(
     try {
       return await productSevice.getProducts(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -19,7 +20,7 @@ export const getAProduct = createAsyncThunk(
     try {
       return await productSevice.getSingleProduct(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -30,7 +31,7 @@ export const addToWishlist = createAsyncThunk(
     try {
       return await productSevice.addToWishlist(prodId);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -49,7 +50,7 @@ export const addRating = createAsyncThunk(
     try {
       return await productSevice.rateProduct(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -73,7 +74,7 @@ export const productSlice = createSlice({
         state.isError = true;
         state.isLoading = false;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(addToWishlist.pending, (state) => {
         state.isLoading = true;
@@ -89,7 +90,8 @@ export const productSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
+        toast.error(action.payload || "Something went wrong!");
       })
       .addCase(getAProduct.pending, (state) => {
         state.isLoading = true;
@@ -105,7 +107,7 @@ export const productSlice = createSlice({
         state.isError = true;
         state.isLoading = false;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(addRating.pending, (state) => {
         state.isLoading = true;
@@ -124,7 +126,8 @@ export const productSlice = createSlice({
         state.isError = true;
         state.isLoading = false;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
+        toast.error(action.payload || "Something went wrong!");
       });
   },
 });

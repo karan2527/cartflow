@@ -1,10 +1,6 @@
 import { Navigate } from "react-router-dom";
+import { hasAdminSession } from "../utils/axiosconfig";
 
-export const OpenRoutes = ({ children }) => {
-  const getTokenFromLocalStorage = JSON.parse(localStorage.getItem("user"));
-  return getTokenFromLocalStorage?.token === undefined ? (
-    children
-  ) : (
-    <Navigate to="/admin" replace={true} />
-  );
-};
+// The login page: an admin who is already logged in goes to the dashboard.
+export const OpenRoutes = ({ children }) =>
+  hasAdminSession() ? <Navigate to="/admin" replace={true} /> : children;

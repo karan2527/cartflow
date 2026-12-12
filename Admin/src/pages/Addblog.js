@@ -32,17 +32,11 @@ const Addblog = () => {
   const blogState = useSelector((state) => state.blogs);
 
   const {
-    isSuccess,
-    isError,
-    isLoading,
-    createdBlog,
     blogName,
     blogDesc,
     blogCategory,
     blogImages,
-    updatedBlog,
   } = blogState;
-  //console.log(blogImages?.[0].url);
   useEffect(() => {
     if (getBlogId !== undefined) {
       dispatch(getABlog(getBlogId));
@@ -57,18 +51,6 @@ const Addblog = () => {
     dispatch(getCategories());
   }, []);
 
-  useEffect(() => {
-    if (isSuccess && createdBlog) {
-      toast.success("Blog Added Successfullly!");
-    }
-    if (isSuccess && updatedBlog) {
-      toast.success("Blog Updated Successfullly!");
-      navigate("/admin/blog-list");
-    }
-    if (isError) {
-      toast.error("Something Went Wrong!");
-    }
-  }, [isSuccess, isError, isLoading]);
 
   const img = [];
   blogImages?.forEach((i) => {
@@ -77,7 +59,6 @@ const Addblog = () => {
       url: i.url,
     });
   });
-  console.log(img);
   useEffect(() => {
     formik.values.images = img;
   }, [img]);
@@ -91,18 +72,27 @@ const Addblog = () => {
       images: img || "",
     },
     validationSchema: schema,
+    // Wait for the request itself (unwrap) instead of watching isSuccess/isError
+    // and resetting the slice after a guessed 300 ms delay: that raced with the
+    // request, so the toast was sometimes skipped or the form reset too early.
     onSubmit: (values) => {
-      if (getBlogId !== undefined) {
-        const data = { id: getBlogId, blogData: values };
-        dispatch(updateABlog(data));
-        dispatch(resetState());
-      } else {
-        dispatch(createBlogs(values));
-        formik.resetForm();
-        setTimeout(() => {
-          dispatch(resetState());
-        }, 300);
-      }
+      const isEdit = getBlogId !== undefined;
+      const request = isEdit
+        ? dispatch(updateABlog({ id: getBlogId, blogData: values }))
+        : dispatch(createBlogs(values));
+      request
+        .unwrap()
+        .then(() => {
+          if (isEdit) {
+            toast.success("Blog Updated Successfully!");
+            navigate("/admin/blog-list");
+          } else {
+            toast.success("Blog Added Successfully!");
+            formik.resetForm();
+          }
+        })
+        .catch((message) => toast.error(message))
+        .finally(() => dispatch(resetState()));
     },
   });
 

@@ -14,19 +14,6 @@ import {
 import { getProductImage } from "../utils/productImage";
 
 const Cart = () => {
-  const getTokenFromLocalStorage = localStorage.getItem("customer")
-    ? JSON.parse(localStorage.getItem("customer"))
-    : null;
-
-  const config2 = {
-    headers: {
-      Authorization: `Bearer ${
-        getTokenFromLocalStorage !== null ? getTokenFromLocalStorage.token : ""
-      }`,
-      Accept: "application/json",
-    },
-  };
-
   const dispatch = useDispatch();
 
   const [productupdateDetail, setProductupdateDetail] = useState(null);
@@ -34,9 +21,11 @@ const Cart = () => {
   const userCartState = useSelector((state) => state.auth.cartProducts);
 
   useEffect(() => {
-    dispatch(getUserCart(config2));
-  }, []);
+    dispatch(getUserCart());
+  }, [dispatch]);
 
+  // Reload the cart once the change has really been saved. (Before, it reloaded
+  // after a guessed 200 ms, so a slow request showed the old quantity.)
   useEffect(() => {
     if (productupdateDetail !== null) {
       dispatch(
@@ -44,28 +33,28 @@ const Cart = () => {
           cartItemId: productupdateDetail?.cartItemId,
           quantity: productupdateDetail?.quantity,
         })
-      );
-      setTimeout(() => {
-        dispatch(getUserCart(config2));
-      }, 200);
+      )
+        .unwrap()
+        .catch(() => {}) // the slice already shows the error toast
+        .finally(() => dispatch(getUserCart()));
     }
-  }, [productupdateDetail]);
+  }, [productupdateDetail, dispatch]);
 
   const deleteACartProduct = (id) => {
-    dispatch(deleteCartProduct({ id: id, config2: config2 }));
-    setTimeout(() => {
-      dispatch(getUserCart(config2));
-    }, 200);
+    dispatch(deleteCartProduct({ id }))
+      .unwrap()
+      .catch(() => {})
+      .finally(() => dispatch(getUserCart()));
   };
 
+  // Recomputed from scratch so it drops to 0 when the last item is removed
+  // (the old loop never ran for an empty cart and kept the previous total).
   useEffect(() => {
-    let sum = 0;
-    for (let index = 0; index < userCartState?.length; index++) {
-      sum =
-        sum +
-        Number(userCartState[index].quantity) * userCartState[index].price;
-      setTotalAmount(sum);
-    }
+    const sum = (userCartState || []).reduce(
+      (total, item) => total + Number(item.quantity) * item.price,
+      0
+    );
+    setTotalAmount(sum);
   }, [userCartState]);
 
   return (

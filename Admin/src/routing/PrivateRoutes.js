@@ -1,10 +1,7 @@
 import { Navigate } from "react-router-dom";
+import { hasAdminSession } from "../utils/axiosconfig";
 
-export const PrivateRoutes = ({ children }) => {
-  const getTokenFromLocalStorage = JSON.parse(localStorage.getItem("user"));
-  return getTokenFromLocalStorage?.token !== undefined ? (
-    children
-  ) : (
-    <Navigate to="/" replace={true} />
-  );
-};
+// Needs a usable login with the admin role. The backend checks the role on
+// every admin request too; this only avoids showing pages that would fail.
+export const PrivateRoutes = ({ children }) =>
+  hasAdminSession() ? children : <Navigate to="/" replace={true} />;

@@ -1,13 +1,14 @@
 import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import couponService from "./couponService";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 export const getAllCoupon = createAsyncThunk(
   "coupon/get-coupons",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await couponService.getCoupons();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -17,7 +18,7 @@ export const createCoupon = createAsyncThunk(
     try {
       return await couponService.createCoupons(couponData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -27,7 +28,7 @@ export const deleteACoupon = createAsyncThunk(
     try {
       return await couponService.deleteCoupon(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -37,7 +38,7 @@ export const getACoupon = createAsyncThunk(
     try {
       return await couponService.getCoupon(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -47,7 +48,7 @@ export const updateACoupon = createAsyncThunk(
     try {
       return await couponService.updateCoupon(coupon);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -79,7 +80,7 @@ export const couponSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(createCoupon.pending, (state) => {
         state.isLoading = true;
@@ -94,7 +95,7 @@ export const couponSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(deleteACoupon.pending, (state) => {
         state.isLoading = true;
@@ -109,7 +110,7 @@ export const couponSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(getACoupon.pending, (state) => {
         state.isLoading = true;
@@ -126,7 +127,7 @@ export const couponSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(updateACoupon.pending, (state) => {
         state.isLoading = true;
@@ -141,7 +142,7 @@ export const couponSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(resetState, () => initialState);
   },

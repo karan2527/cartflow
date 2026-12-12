@@ -1,6 +1,6 @@
-import React, { useEffect } from "react";
+import React from "react";
 import CustomInput from "../components/CustomInput";
-import { Link, useNavigate } from "react-router-dom";
+
 import * as yup from "yup";
 import { useFormik } from "formik";
 import { useDispatch, useSelector } from "react-redux";
@@ -15,7 +15,6 @@ let schema = yup.object().shape({
 });
 const Login = () => {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const formik = useFormik({
     initialValues: {
       email: "",
@@ -23,20 +22,16 @@ const Login = () => {
     },
     validationSchema: schema,
     onSubmit: (values) => {
-      dispatch(login(values));
+      // Go to the dashboard only after the server accepted the login.
+      dispatch(login(values))
+        .unwrap()
+        .then(() => window.location.assign("/admin"))
+        .catch(() => {}); // the message is shown below the title
     },
   });
   const authState = useSelector((state) => state);
 
-  const { user, isError, isSuccess, isLoading, message } = authState.auth;
-
-  useEffect(() => {
-    if (isSuccess) {
-      window.location.href = "/admin";
-    } else {
-      navigate("");
-    }
-  }, [user, isError, isSuccess, isLoading]);
+  const { isError, message } = authState.auth;
   return (
     <div className="py-5" style={{ background: "#ffd333", minHeight: "100vh" }}>
       <br />
@@ -48,7 +43,7 @@ const Login = () => {
         <h3 className="text-center title">Login</h3>
         <p className="text-center">Login to your account to continue.</p>
         <div className="error text-center">
-          {message.message == "Rejected" ? "You are not an Admin" : ""}
+          {isError && typeof message === "string" ? message : ""}
         </div>
         <form action="" onSubmit={formik.handleSubmit}>
           <CustomInput

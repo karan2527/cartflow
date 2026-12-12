@@ -1,13 +1,14 @@
 import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import colorService from "./colorService";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 export const getColors = createAsyncThunk(
   "color/get-colors",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await colorService.getColors();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -17,7 +18,7 @@ export const createColor = createAsyncThunk(
     try {
       return await colorService.createColor(colorData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -28,7 +29,7 @@ export const getAColor = createAsyncThunk(
     try {
       return await colorService.getColor(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -38,7 +39,7 @@ export const updateAColor = createAsyncThunk(
     try {
       return await colorService.updateColor(color);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -49,7 +50,7 @@ export const deleteAColor = createAsyncThunk(
     try {
       return await colorService.deleteColor(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -82,7 +83,7 @@ export const colorSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(createColor.pending, (state) => {
         state.isLoading = true;
@@ -97,7 +98,7 @@ export const colorSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(updateAColor.pending, (state) => {
         state.isLoading = true;
@@ -112,7 +113,7 @@ export const colorSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(getAColor.pending, (state) => {
         state.isLoading = true;
@@ -127,7 +128,7 @@ export const colorSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(deleteAColor.pending, (state) => {
         state.isLoading = true;
@@ -142,7 +143,7 @@ export const colorSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(resetState, () => initialState);
   },

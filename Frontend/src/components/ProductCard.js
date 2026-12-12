@@ -18,7 +18,6 @@ const ProductCard = (props) => {
   const navigate = useNavigate();
   const { grid, data } = props;
   const dispatch = useDispatch();
-  console.log(data);
   const location = useLocation();
 
   const wishlistState = useSelector((state) => state?.auth?.wishlist?.wishlist);
@@ -51,7 +50,6 @@ const ProductCard = (props) => {
     <>
       {data?.map((item, index) => {
         const isWishlist = isProductInWishlist(item._id);
-        console.log(isWishlist);
         return (
           <div
             key={index}

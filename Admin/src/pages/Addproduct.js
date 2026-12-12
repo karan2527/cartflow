@@ -40,7 +40,6 @@ const Addproduct = () => {
   const navigate = useNavigate();
   const [color, setColor] = useState([]);
   const [images, setImages] = useState([]);
-  console.log(color);
   useEffect(() => {
     dispatch(getBrands());
     dispatch(getCategories());
@@ -53,11 +52,6 @@ const Addproduct = () => {
   const imgState = useSelector((state) => state?.upload?.images);
   const newProduct = useSelector((state) => state.product);
   const {
-    isSuccess,
-    isError,
-    isLoading,
-    createdProduct,
-    updatedProduct,
     productName,
     productDesc,
     productPrice,
@@ -76,18 +70,6 @@ const Addproduct = () => {
       dispatch(resetState());
     }
   }, [getProductId]);
-  useEffect(() => {
-    if (isSuccess && createdProduct) {
-      toast.success("Product Added Successfullly!");
-    }
-    if (isSuccess && updatedProduct) {
-      toast.success("Product Updated Successfullly!");
-      navigate("/admin/list-product");
-    }
-    if (isError) {
-      toast.error("Something Went Wrong!");
-    }
-  }, [isSuccess, isError, isLoading]);
   const coloropt = [];
   colorState.forEach((i) => {
     coloropt.push({
@@ -167,24 +149,32 @@ const Addproduct = () => {
       images: productImages || "",
     },
     validationSchema: schema,
+    // Wait for the request itself (unwrap) instead of watching isSuccess/isError
+    // and resetting the slice after a guessed 300 ms delay: that raced with the
+    // request, so the toast was sometimes skipped or the form reset too early.
     onSubmit: (values) => {
-      console.log(values);
-      if (getProductId !== undefined) {
-        const data = { id: getProductId, productData: values };
-        dispatch(updateAProduct(data));
-      } else {
-        dispatch(createProducts(values));
-        formik.resetForm();
-        setColor(null);
-        setTimeout(() => {
-          dispatch(resetState());
-        }, 3000);
-      }
+      const isEdit = getProductId !== undefined;
+      const request = isEdit
+        ? dispatch(updateAProduct({ id: getProductId, productData: values }))
+        : dispatch(createProducts(values));
+      request
+        .unwrap()
+        .then(() => {
+          if (isEdit) {
+            toast.success("Product Updated Successfully!");
+            navigate("/admin/list-product");
+          } else {
+            toast.success("Product Added Successfully!");
+            formik.resetForm();
+            setColor(null);
+          }
+        })
+        .catch((message) => toast.error(message))
+        .finally(() => dispatch(resetState()));
     },
   });
   const handleColors = (e) => {
     setColor(e);
-    console.log(color);
   };
 
   return (

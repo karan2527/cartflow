@@ -33,3 +33,6 @@ Thumbs.db
 serviceAccount*.json
 *.bak
 *.tmp
+
+# Personal interview notes (kept locally, not in the repo)
+interview.md

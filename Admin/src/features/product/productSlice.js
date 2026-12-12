@@ -1,13 +1,14 @@
 import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import productService from "./productService";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 export const getProducts = createAsyncThunk(
   "product/get-products",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await productService.getProducts();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -18,7 +19,7 @@ export const getAProduct = createAsyncThunk(
     try {
       return await productService.getProduct(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -29,7 +30,7 @@ export const createProducts = createAsyncThunk(
     try {
       return await productService.createProduct(productData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -39,7 +40,7 @@ export const deleteAProduct = createAsyncThunk(
     try {
       return await productService.deleteproduct(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -50,7 +51,7 @@ export const updateAProduct = createAsyncThunk(
     try {
       return await productService.updateProduct(brand);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -82,7 +83,7 @@ export const productSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(createProducts.pending, (state) => {
         state.isLoading = true;
@@ -97,7 +98,7 @@ export const productSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(getAProduct.pending, (state) => {
         state.isLoading = true;
@@ -121,7 +122,7 @@ export const productSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(deleteAProduct.pending, (state) => {
         state.isLoading = true;
@@ -136,7 +137,7 @@ export const productSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(updateAProduct.pending, (state) => {
         state.isLoading = true;
@@ -151,7 +152,7 @@ export const productSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(resetState, () => initialState);
   },

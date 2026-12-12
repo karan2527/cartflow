@@ -25,17 +25,11 @@ const AddCoupon = () => {
   const newCoupon = useSelector((state) => state.coupon);
 
   const {
-    isSuccess,
-    isError,
-    isLoading,
-    createdCoupon,
     couponName,
     couponDiscount,
     couponExpiry,
-    updatedCoupon,
   } = newCoupon;
 
-  //console.log(couponDiscount, couponName, couponExpiry, getCouponId);
   const changeDateFormet = (date) => {
     const newDate = new Date(date).toLocaleDateString();
     const [month, day, year] = newDate.split("/");
@@ -50,18 +44,6 @@ const AddCoupon = () => {
     }
   }, [getCouponId]);
 
-  useEffect(() => {
-    if (isSuccess && createdCoupon) {
-      toast.success("Coupon Added Successfullly!");
-    }
-    if (isSuccess && updatedCoupon) {
-      toast.success("Coupon Updated Successfullly!");
-      navigate("/admin/coupon-list");
-    }
-    if (isError && couponName && couponDiscount && couponExpiry) {
-      toast.error("Something Went Wrong!");
-    }
-  }, [isSuccess, isError, isLoading]);
   const formik = useFormik({
     enableReinitialize: true,
     initialValues: {
@@ -70,18 +52,27 @@ const AddCoupon = () => {
       discount: couponDiscount || "",
     },
     validationSchema: schema,
+    // Wait for the request itself (unwrap) instead of watching isSuccess/isError
+    // and resetting the slice after a guessed 300 ms delay: that raced with the
+    // request, so the toast was sometimes skipped or the form reset too early.
     onSubmit: (values) => {
-      if (getCouponId !== undefined) {
-        const data = { id: getCouponId, couponData: values };
-        dispatch(updateACoupon(data));
-        dispatch(resetState());
-      } else {
-        dispatch(createCoupon(values));
-        formik.resetForm();
-        setTimeout(() => {
-          dispatch(resetState);
-        }, 300);
-      }
+      const isEdit = getCouponId !== undefined;
+      const request = isEdit
+        ? dispatch(updateACoupon({ id: getCouponId, couponData: values }))
+        : dispatch(createCoupon(values));
+      request
+        .unwrap()
+        .then(() => {
+          if (isEdit) {
+            toast.success("Coupon Updated Successfully!");
+            navigate("/admin/coupon-list");
+          } else {
+            toast.success("Coupon Added Successfully!");
+            formik.resetForm();
+          }
+        })
+        .catch((message) => toast.error(message))
+        .finally(() => dispatch(resetState()));
     },
   });
 

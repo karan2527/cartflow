@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { toast } from "react-toastify";
 import { contactService } from "./contactService";
+import { getErrorMessage } from "../../utils/axiosConfig";
 
 export const createQuery = createAsyncThunk(
   "contact/post",
@@ -8,7 +9,7 @@ export const createQuery = createAsyncThunk(
     try {
       return await contactService.postQuery(contactData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -43,9 +44,9 @@ export const contactSlice = createSlice({
         state.isError = true;
         state.isLoading = false;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         if (state.isError === true) {
-          toast.error("Something Went Wrong");
+          toast.error(action.payload || "Something went wrong");
         }
       });
   },

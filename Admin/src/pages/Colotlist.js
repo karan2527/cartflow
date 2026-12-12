@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import React, { useEffect, useState } from "react";
 import { Table } from "antd";
 import { useDispatch, useSelector } from "react-redux";
@@ -76,12 +77,13 @@ const Colorlist = () => {
     });
   }
   const deleteColor = (e) => {
-    dispatch(deleteAColor(e));
-
     setOpen(false);
-    setTimeout(() => {
-      dispatch(getColors());
-    }, 100);
+    // Reload the list once the delete has really finished (was a guessed 100 ms wait).
+    dispatch(deleteAColor(e))
+      .unwrap()
+      .then(() => toast.success("Deleted"))
+      .catch((message) => toast.error(message))
+      .finally(() => dispatch(getColors()));
   };
   return (
     <div>

@@ -7,7 +7,11 @@ import Color from "../components/Color";
 import Container from "../components/Container";
 import { useDispatch, useSelector } from "react-redux";
 import { getAllProducts } from "../features/products/productSlilce";
+import api from "../utils/axiosConfig";
 import { Link } from "react-router-dom";
+
+// The same tags the admin can pick when adding a product.
+const PRODUCT_TAGS = ["featured", "popular", "special"];
 
 const OurStore = () => {
   const [grid, setGrid] = useState(4);
@@ -25,31 +29,24 @@ const OurStore = () => {
   const [maxPrice, setmaxPrice] = useState(null);
   const [sort, setSort] = useState(null);
 
+  // Filter options come from the brand/category lists, loaded once. They used
+  // to be built from the products currently shown, so after picking one brand
+  // every other brand disappeared and the filter could not be changed.
   useEffect(() => {
-    let newBrands = [];
-    let category = [];
-    let newtags = [];
-
-    for (let index = 0; index < productState?.length; index++) {
-      const element = productState[index];
-      newBrands.push(element.brand);
-      category.push(element.category);
-      newtags.push(element.tags);
-    }
-    setBrands(newBrands);
-    setCategories(category);
-    setTags(newtags);
-  }, [productState]);
+    const titles = (res) => (res.data || []).map((item) => item.title);
+    Promise.all([api.get("brand"), api.get("category")])
+      .then(([brandRes, categoryRes]) => {
+        setBrands(titles(brandRes));
+        setCategories(titles(categoryRes));
+      })
+      .catch(() => {}); // filters are optional; the products still load
+    setTags(PRODUCT_TAGS);
+  }, []);
 
   const dispatch = useDispatch();
   useEffect(() => {
-    getProducts();
-  }, [sort, tag, brand, category, minPrice, maxPrice]);
-  const getProducts = () => {
-    dispatch(
-      getAllProducts({ sort, tag, brand, category, minPrice, maxPrice })
-    );
-  };
+    dispatch(getAllProducts({ sort, tag, brand, category, minPrice, maxPrice }));
+  }, [sort, tag, brand, category, minPrice, maxPrice, dispatch]);
 
   return (
     <>

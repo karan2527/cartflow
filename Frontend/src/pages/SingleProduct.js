@@ -1,16 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import ReactStars from "react-rating-stars-component";
 import BreadCrumb from "../components/BreadCrumb";
 import Meta from "../components/Meta";
 import ProductCard from "../components/ProductCard";
 import ReactImageZoom from "react-image-zoom";
 import Color from "../components/Color";
-import { TbGitCompare } from "react-icons/tb";
 import { AiOutlineHeart, AiFillHeart } from "react-icons/ai";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import watch from "../images/watch.jpg";
+import { useLocation, useNavigate } from "react-router-dom";
 import Container from "../components/Container";
-import { addToWishlist } from "../features/products/productSlilce";
 import { useDispatch, useSelector } from "react-redux";
 import {
   addRating,
@@ -21,12 +18,12 @@ import { toast } from "react-toastify";
 import { addProdToCart, getUserCart } from "../features/user/userSlice";
 import { toSafeHtml } from "../utils/sanitizeHtml";
 import { getProductImage } from "../utils/productImage";
+import { getStoredUser } from "../utils/axiosConfig";
 
 const SingleProduct = () => {
   const [color, setColor] = useState(null);
 
   const [quantity, setQuantity] = useState(1);
-  const [alreadyAdded, setAlreadyAdded] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const getProductId = location.pathname.split("/")[2];
@@ -36,21 +33,23 @@ const SingleProduct = () => {
   const cartState = useSelector((state) => state?.auth?.cartProducts);
   const rat = productState?.totalrating;
   const wishlistState = useSelector((state) => state?.auth?.wishlist?.wishlist);
-  console.log(wishlistState);
 
+  const isLoggedIn = Boolean(getStoredUser()?.token);
+
+  // Re-run when the id in the URL changes: clicking another product on this
+  // page (e.g. in "Popular Products") used to keep showing the old one.
   useEffect(() => {
     dispatch(getAProduct(getProductId));
-    dispatch(getUserCart());
+    if (isLoggedIn) dispatch(getUserCart());
     dispatch(getAllProducts());
-  }, []);
+  }, [getProductId, isLoggedIn, dispatch]);
 
-  useEffect(() => {
-    for (let index = 0; index < cartState?.length; index++) {
-      if (getProductId === cartState[index]?.productId?._id) {
-        setAlreadyAdded(true);
-      }
-    }
-  });
+  // Derived from the cart instead of an effect with no dependency list, which
+  // ran after every render and never switched back to false (B21).
+  const alreadyAdded = useMemo(
+    () => (cartState || []).some((item) => item?.productId?._id === getProductId),
+    [cartState, getProductId]
+  );
 
   const uploadCart = () => {
     if (color === null) {
@@ -81,7 +80,6 @@ const SingleProduct = () => {
 
   const [orderedProduct, setorderedProduct] = useState(true);
   const copyToClipboard = (text) => {
-    console.log("text", text);
     var textField = document.createElement("textarea");
     textField.innerText = text;
     document.body.appendChild(textField);
@@ -91,19 +89,15 @@ const SingleProduct = () => {
   };
 
   const closeModal = () => {};
-  const [popularProduct, setPopularProduct] = useState([]);
-
-  useEffect(() => {
-    let data = [];
-    for (let index = 0; index < productsState.length; index++) {
-      const element = productsState[index];
-      if (element.tags === "popular") {
-        data.push(element);
-      } else {
-        setPopularProduct(data);
-      }
-    }
-  }, [productState]);
+  // B21: the old loop only saved the list when it met a NON-popular product,
+  // and re-ran on the wrong state, so the section was often empty or stale.
+  const popularProduct = useMemo(
+    () =>
+      (productsState || []).filter(
+        (item) => item?.tags === "popular" && item?._id !== getProductId
+      ),
+    [productsState, getProductId]
+  );
 
   const [star, setStar] = useState(null);
   const [comment, setComment] = useState(null);
@@ -122,19 +116,18 @@ const SingleProduct = () => {
       toast.error("Please Write Review About the Product");
       return false;
     } else {
-      dispatch(
-        addRating({ star: star, comment: comment, prodId: getProductId })
-      );
-      setTimeout(() => {
-        dispatch(getAProduct(getProductId));
-      }, 100);
+      // Reload the product (new average and review) once the rating is saved.
+      dispatch(addRating({ star: star, comment: comment, prodId: getProductId }))
+        .unwrap()
+        .then(() => dispatch(getAProduct(getProductId)))
+        .catch(() => {}); // the slice shows the error
     }
     return false;
   };
 
   return (
     <>
-      <Meta title={"Product Name"} />
+      <Meta title={productState?.title || "Product"} />
       <BreadCrumb title={productState?.title} />
       <Container class1="main-product-wrapper py-5 home-wrapper-2">
         <div className="row">

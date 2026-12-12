@@ -1,10 +1,6 @@
 import { Navigate } from "react-router-dom";
+import { hasSession } from "../utils/axiosConfig";
 
-export const OpenRoutes = ({ children }) => {
-  const getTokenFromLocalStorage = JSON.parse(localStorage.getItem("customer"));
-  return getTokenFromLocalStorage?.token === undefined ? (
-    children
-  ) : (
-    <Navigate to="/" replace={true} />
-  );
-};
+// Login/signup pages: already logged-in users go to the home page.
+export const OpenRoutes = ({ children }) =>
+  hasSession() ? <Navigate to="/" replace={true} /> : children;

@@ -1,13 +1,14 @@
 import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import enquiryService from "./enquiryService";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 export const getEnquiries = createAsyncThunk(
   "enquiry/get-enquiries",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await enquiryService.getEnquiries();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -18,7 +19,7 @@ export const deleteAEnquiry = createAsyncThunk(
     try {
       return await enquiryService.deleteEnquiry(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -28,7 +29,7 @@ export const getAEnquiry = createAsyncThunk(
     try {
       return await enquiryService.getEnquiry(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -39,7 +40,7 @@ export const updateAEnquiry = createAsyncThunk(
     try {
       return await enquiryService.udpateEnquiry(enq);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -71,7 +72,7 @@ export const enquirySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(deleteAEnquiry.pending, (state) => {
         state.isLoading = true;
@@ -86,7 +87,7 @@ export const enquirySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(getAEnquiry.pending, (state) => {
         state.isLoading = true;
@@ -105,7 +106,7 @@ export const enquirySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(updateAEnquiry.pending, (state) => {
         state.isLoading = true;
@@ -120,7 +121,7 @@ export const enquirySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(resetState, () => initialState);
   },

@@ -9,18 +9,16 @@ import { getProductImage } from "../utils/productImage";
 const Wishlist = () => {
   const dispatch = useDispatch();
   useEffect(() => {
-    getWishlistFromDb();
-  }, []);
-  const getWishlistFromDb = () => {
     dispatch(getuserProductWishlist());
-  };
+  }, [dispatch]);
 
   const wishlistState = useSelector((state) => state?.auth?.wishlist?.wishlist);
   const removeFromWishlist = (id) => {
-    dispatch(addToWishlist(id));
-    setTimeout(() => {
-      dispatch(getuserProductWishlist());
-    }, 300);
+    // Reload once the change is saved, not after a guessed 300 ms.
+    dispatch(addToWishlist(id))
+      .unwrap()
+      .catch(() => {})
+      .finally(() => dispatch(getuserProductWishlist()));
   };
   return (
     <>

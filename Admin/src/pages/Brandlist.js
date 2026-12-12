@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import React, { useEffect, useState } from "react";
 import { Table } from "antd";
 import { BiEdit } from "react-icons/bi";
@@ -68,12 +69,13 @@ const Brandlist = () => {
     });
   }
   const deleteBrand = (e) => {
-    dispatch(deleteABrand(e));
-
     setOpen(false);
-    setTimeout(() => {
-      dispatch(getBrands());
-    }, 100);
+    // Reload the list once the delete has really finished (was a guessed 100 ms wait).
+    dispatch(deleteABrand(e))
+      .unwrap()
+      .then(() => toast.success("Deleted"))
+      .catch((message) => toast.error(message))
+      .finally(() => dispatch(getBrands()));
   };
   return (
     <div>

@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import React, { useEffect, useState } from "react";
 import { Table } from "antd";
 import { BiEdit } from "react-icons/bi";
@@ -70,13 +71,18 @@ const Bloglist = () => {
     });
   }
   const deleteBlog = (e) => {
-    dispatch(deleteABlog(e));
-    dispatch(delImg(e));
-
     setOpen(false);
-    setTimeout(() => {
-      dispatch(getBlogs());
-    }, 100);
+    // The images to remove from Cloudinary. (This used to call delImg with the
+    // record's own id, which is not an image id, so the images were never deleted.)
+    const images = getBlogState?.find((item) => item._id === e)?.images || [];
+    dispatch(deleteABlog(e))
+      .unwrap()
+      .then(() => {
+        images.forEach((image) => image?.public_id && dispatch(delImg(image.public_id)));
+        toast.success("Deleted");
+      })
+      .catch((message) => toast.error(message))
+      .finally(() => dispatch(getBlogs()));
   };
   return (
     <div>

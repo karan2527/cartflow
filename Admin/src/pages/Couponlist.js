@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import React, { useEffect, useState } from "react";
 import { Table } from "antd";
 import { BiEdit } from "react-icons/bi";
@@ -81,12 +82,13 @@ const Couponlist = () => {
     });
   }
   const deleteCoupon = (e) => {
-    dispatch(deleteACoupon(e));
-
     setOpen(false);
-    setTimeout(() => {
-      dispatch(getAllCoupon());
-    }, 100);
+    // Reload the list once the delete has really finished (was a guessed 100 ms wait).
+    dispatch(deleteACoupon(e))
+      .unwrap()
+      .then(() => toast.success("Deleted"))
+      .catch((message) => toast.error(message))
+      .finally(() => dispatch(getAllCoupon()));
   };
   return (
     <div>

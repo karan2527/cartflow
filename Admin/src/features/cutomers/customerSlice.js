@@ -1,13 +1,14 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import customerService from "./customerService";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 export const getUsers = createAsyncThunk(
   "customer/get-customers",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await customerService.getUsers();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -37,7 +38,7 @@ export const customerSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       });
   },
 });

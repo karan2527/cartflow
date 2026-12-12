@@ -21,11 +21,6 @@ const Addcolor = () => {
   const getColorId = location.pathname.split("/")[3];
   const newColor = useSelector((state) => state.color);
   const {
-    isSuccess,
-    isError,
-    isLoading,
-    createdColor,
-    updatedColor,
     colorName,
   } = newColor;
   useEffect(() => {
@@ -35,36 +30,33 @@ const Addcolor = () => {
       dispatch(resetState());
     }
   }, [getColorId]);
-  useEffect(() => {
-    if (isSuccess && createdColor) {
-      toast.success("Color Added Successfullly!");
-    }
-    if (isSuccess && updatedColor) {
-      toast.success("Color Updated Successfullly!");
-      navigate("/admin/list-color");
-    }
-    if (isError) {
-      toast.error("Something Went Wrong!");
-    }
-  }, [isSuccess, isError, isLoading, createdColor]);
   const formik = useFormik({
     enableReinitialize: true,
     initialValues: {
       title: colorName || "",
     },
     validationSchema: schema,
+    // Wait for the request itself (unwrap) instead of watching isSuccess/isError
+    // and resetting the slice after a guessed 300 ms delay: that raced with the
+    // request, so the toast was sometimes skipped or the form reset too early.
     onSubmit: (values) => {
-      if (getColorId !== undefined) {
-        const data = { id: getColorId, colorData: values };
-        dispatch(updateAColor(data));
-        dispatch(resetState());
-      } else {
-        dispatch(createColor(values));
-        formik.resetForm();
-        setTimeout(() => {
-          dispatch(resetState());
-        }, 300);
-      }
+      const isEdit = getColorId !== undefined;
+      const request = isEdit
+        ? dispatch(updateAColor({ id: getColorId, colorData: values }))
+        : dispatch(createColor(values));
+      request
+        .unwrap()
+        .then(() => {
+          if (isEdit) {
+            toast.success("Color Updated Successfully!");
+            navigate("/admin/list-color");
+          } else {
+            toast.success("Color Added Successfully!");
+            formik.resetForm();
+          }
+        })
+        .catch((message) => toast.error(message))
+        .finally(() => dispatch(resetState()));
     },
   });
   return (

@@ -1,13 +1,14 @@
 import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import pCategoryService from "./pcategoryService";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 export const getCategories = createAsyncThunk(
   "productCategory/get-categories",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await pCategoryService.getProductCategories();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -17,7 +18,7 @@ export const createCategory = createAsyncThunk(
     try {
       return await pCategoryService.createCategory(categoryData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -27,7 +28,7 @@ export const updateAProductCategory = createAsyncThunk(
     try {
       return await pCategoryService.updateProductCategory(category);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -38,7 +39,7 @@ export const deleteAProductCategory = createAsyncThunk(
     try {
       return await pCategoryService.deleteProductCategory(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -48,7 +49,7 @@ export const getAProductCategory = createAsyncThunk(
     try {
       return await pCategoryService.getProductCategory(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -80,7 +81,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(createCategory.pending, (state) => {
         state.isLoading = true;
@@ -95,7 +96,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(updateAProductCategory.pending, (state) => {
         state.isLoading = true;
@@ -110,7 +111,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(deleteAProductCategory.pending, (state) => {
         state.isLoading = true;
@@ -125,7 +126,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(getAProductCategory.pending, (state) => {
         state.isLoading = true;
@@ -140,7 +141,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(resetState, () => initialState);
   },

@@ -5,9 +5,8 @@ import Container from "../components/Container";
 import { useDispatch, useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as yup from "yup";
-import axios from "axios";
 import { toast } from "react-toastify";
-import { base_url } from "../utils/axiosConfig";
+import api, { getErrorMessage, getStoredUser } from "../utils/axiosConfig";
 import { getUserCart } from "../features/user/userSlice";
 import { getProductImage } from "../utils/productImage";
 
@@ -27,23 +26,9 @@ let shippingSchema = yup.object({
     .matches(/^\d{6}$/, "Pincode must be 6 digits"),
 });
 
-// Read the logged-in customer at the moment it is needed, so the token is never
-// stale (a module-level copy would keep the token from when the page first loaded).
-const getCustomer = () => {
-  const stored = localStorage.getItem("customer");
-  return stored ? JSON.parse(stored) : null;
-};
-
-const getAuthConfig = () => ({
-  headers: {
-    Authorization: `Bearer ${getCustomer()?.token || ""}`,
-    Accept: "application/json",
-  },
-});
-
-// Pull the server's error message out of an axios error.
-const getErrorMessage = (error) =>
-  error?.response?.data?.message || "Something went wrong. Please try again.";
+// Read the logged-in customer at the moment it is needed (the shared api
+// client also reads the token per request, so it is never stale).
+const getCustomer = () => getStoredUser();
 
 const loadScript = (src) => {
   return new Promise((resolve) => {
@@ -79,7 +64,7 @@ const Checkout = () => {
   );
 
   useEffect(() => {
-    dispatch(getUserCart(getAuthConfig()));
+    dispatch(getUserCart());
   }, [dispatch]);
 
   const formik = useFormik({
@@ -101,18 +86,17 @@ const Checkout = () => {
 
   const verifyPayment = async (response) => {
     try {
-      await axios.post(
-        `${base_url}user/order/paymentVerification`,
+      await api.post(
+        "user/order/paymentVerification",
         {
           razorpay_order_id: response.razorpay_order_id,
           razorpay_payment_id: response.razorpay_payment_id,
           razorpay_signature: response.razorpay_signature,
-        },
-        getAuthConfig()
+        }
       );
       toast.success("Payment successful. Your order has been placed!");
       // The server has already emptied the cart; refresh the copy in Redux.
-      dispatch(getUserCart(getAuthConfig()));
+      dispatch(getUserCart());
       navigate("/my-orders");
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -135,11 +119,7 @@ const Checkout = () => {
     let result;
     try {
       // Only the address is sent. The server prices the cart itself.
-      result = await axios.post(
-        `${base_url}user/order/checkout`,
-        { shippingInfo },
-        getAuthConfig()
-      );
+      result = await api.post("user/order/checkout", { shippingInfo });
     } catch (error) {
       toast.error(getErrorMessage(error));
       setIsPlacingOrder(false);

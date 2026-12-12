@@ -21,12 +21,7 @@ const Addcat = () => {
   const navigate = useNavigate();
   const newCategory = useSelector((state) => state.pCategory);
   const {
-    isSuccess,
-    isError,
-    isLoading,
-    createdCategory,
     categoryName,
-    updatedCategory,
   } = newCategory;
   useEffect(() => {
     if (getPCatId !== undefined) {
@@ -35,36 +30,33 @@ const Addcat = () => {
       dispatch(resetState());
     }
   }, [getPCatId]);
-  useEffect(() => {
-    if (isSuccess && createdCategory) {
-      toast.success("Category Added Successfullly!");
-    }
-    if (isSuccess && updatedCategory) {
-      toast.success("Category Updated Successfullly!");
-      navigate("/admin/list-category");
-    }
-    if (isError) {
-      toast.error("Something Went Wrong!");
-    }
-  }, [isSuccess, isError, isLoading]);
   const formik = useFormik({
     enableReinitialize: true,
     initialValues: {
       title: categoryName || "",
     },
     validationSchema: schema,
+    // Wait for the request itself (unwrap) instead of watching isSuccess/isError
+    // and resetting the slice after a guessed 300 ms delay: that raced with the
+    // request, so the toast was sometimes skipped or the form reset too early.
     onSubmit: (values) => {
-      if (getPCatId !== undefined) {
-        const data = { id: getPCatId, pCatData: values };
-        dispatch(updateAProductCategory(data));
-        dispatch(resetState());
-      } else {
-        dispatch(createCategory(values));
-        formik.resetForm();
-        setTimeout(() => {
-          dispatch(resetState());
-        }, 300);
-      }
+      const isEdit = getPCatId !== undefined;
+      const request = isEdit
+        ? dispatch(updateAProductCategory({ id: getPCatId, pCatData: values }))
+        : dispatch(createCategory(values));
+      request
+        .unwrap()
+        .then(() => {
+          if (isEdit) {
+            toast.success("Category Updated Successfully!");
+            navigate("/admin/list-category");
+          } else {
+            toast.success("Category Added Successfully!");
+            formik.resetForm();
+          }
+        })
+        .catch((message) => toast.error(message))
+        .finally(() => dispatch(resetState()));
     },
   });
   return (

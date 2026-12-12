@@ -1,10 +1,7 @@
 import { Navigate } from "react-router-dom";
+import { hasSession } from "../utils/axiosConfig";
 
-export const PrivateRoutes = ({ children }) => {
-  const getTokenFromLocalStorage = JSON.parse(localStorage.getItem("customer"));
-  return getTokenFromLocalStorage?.token !== undefined ? (
-    children
-  ) : (
-    <Navigate to="/login" replace={true} />
-  );
-};
+// Checks that a usable login is stored, not just that some "token" key exists.
+// (Expired tokens are fine here: the api client refreshes them.)
+export const PrivateRoutes = ({ children }) =>
+  hasSession() ? children : <Navigate to="/login" replace={true} />;

@@ -21,12 +21,7 @@ const Addblogcat = () => {
   const getBlogCatId = location.pathname.split("/")[3];
   const newBlogCategory = useSelector((state) => state.bCategory);
   const {
-    isSuccess,
-    isError,
-    isLoading,
-    createBlogCategory,
     blogCatName,
-    updatedBlogCategory,
   } = newBlogCategory;
   useEffect(() => {
     if (getBlogCatId !== undefined) {
@@ -35,36 +30,33 @@ const Addblogcat = () => {
       dispatch(resetState());
     }
   }, [getBlogCatId]);
-  useEffect(() => {
-    if (isSuccess && createBlogCategory) {
-      toast.success("Blog Category Added Successfullly!");
-    }
-    if (isSuccess && updatedBlogCategory) {
-      toast.success("Blog Category Updated Successfullly!");
-      navigate("/admin/blog-category-list");
-    }
-    if (isError) {
-      toast.error("Something Went Wrong!");
-    }
-  }, [isSuccess, isError, isLoading]);
   const formik = useFormik({
     enableReinitialize: true,
     initialValues: {
       title: blogCatName || "",
     },
     validationSchema: schema,
+    // Wait for the request itself (unwrap) instead of watching isSuccess/isError
+    // and resetting the slice after a guessed 300 ms delay: that raced with the
+    // request, so the toast was sometimes skipped or the form reset too early.
     onSubmit: (values) => {
-      const data = { id: getBlogCatId, blogCatData: values };
-      if (getBlogCatId !== undefined) {
-        dispatch(updateABlogCat(data));
-        dispatch(resetState());
-      } else {
-        dispatch(createNewblogCat(values));
-        formik.resetForm();
-        setTimeout(() => {
-          dispatch(resetState());
-        }, 300);
-      }
+      const isEdit = getBlogCatId !== undefined;
+      const request = isEdit
+        ? dispatch(updateABlogCat({ id: getBlogCatId, blogCatData: values }))
+        : dispatch(createNewblogCat(values));
+      request
+        .unwrap()
+        .then(() => {
+          if (isEdit) {
+            toast.success("Blog Category Updated Successfully!");
+            navigate("/admin/blog-category-list");
+          } else {
+            toast.success("Blog Category Added Successfully!");
+            formik.resetForm();
+          }
+        })
+        .catch((message) => toast.error(message))
+        .finally(() => dispatch(resetState()));
     },
   });
   return (

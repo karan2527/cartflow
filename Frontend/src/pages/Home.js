@@ -360,7 +360,6 @@ const Home = () => {
           {productState &&
             productState?.map((item, index) => {
               if (item.tags === "special") {
-                //console.log(item?._id);
                 return (
                   <SpecialProduct
                     key={index}

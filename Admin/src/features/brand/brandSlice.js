@@ -1,13 +1,14 @@
 import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import brandService from "./brandService";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 export const getBrands = createAsyncThunk(
   "brand/get-brands",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await brandService.getBrands();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -17,7 +18,7 @@ export const getABrand = createAsyncThunk(
     try {
       return await brandService.getBrand(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -27,7 +28,7 @@ export const createBrand = createAsyncThunk(
     try {
       return await brandService.createBrand(brandData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -37,7 +38,7 @@ export const updateABrand = createAsyncThunk(
     try {
       return await brandService.updateBrand(brand);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -48,7 +49,7 @@ export const deleteABrand = createAsyncThunk(
     try {
       return await brandService.deleteBrand(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -81,7 +82,7 @@ export const brandSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(createBrand.pending, (state) => {
         state.isLoading = true;
@@ -96,7 +97,7 @@ export const brandSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(getABrand.pending, (state) => {
         state.isLoading = true;
@@ -111,7 +112,7 @@ export const brandSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(updateABrand.pending, (state) => {
         state.isLoading = true;
@@ -126,7 +127,7 @@ export const brandSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(deleteABrand.pending, (state) => {
         state.isLoading = true;
@@ -141,7 +142,7 @@ export const brandSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(resetState, () => initialState);
   },

@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import React, { useEffect, useState } from "react";
 
 import { Table } from "antd";
@@ -100,16 +101,17 @@ const Enquiries = () => {
     });
   }
   const setEnquiryStatus = (e, i) => {
-    console.log(e, i);
     const data = { id: i, enqData: e };
     dispatch(updateAEnquiry(data));
   };
   const deleteEnq = (e) => {
-    dispatch(deleteAEnquiry(e));
     setOpen(false);
-    setTimeout(() => {
-      dispatch(getEnquiries());
-    }, 100);
+    // Reload the list once the delete has really finished (was a guessed 100 ms wait).
+    dispatch(deleteAEnquiry(e))
+      .unwrap()
+      .then(() => toast.success("Deleted"))
+      .catch((message) => toast.error(message))
+      .finally(() => dispatch(getEnquiries()));
   };
   return (
     <div>

@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import authService from "./authServices";
 import { toast } from "react-toastify";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 const getUserfromLocalStorage = localStorage.getItem("user")
   ? JSON.parse(localStorage.getItem("user"))
@@ -19,7 +20,7 @@ export const login = createAsyncThunk(
     try {
       return await authService.login(userData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -30,7 +31,7 @@ export const getOrders = createAsyncThunk(
     try {
       return await authService.getOrders(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -40,7 +41,7 @@ export const getaOrder = createAsyncThunk(
     try {
       return await authService.getOrder(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -51,7 +52,7 @@ export const updateAOrder = createAsyncThunk(
     try {
       return await authService.updateOrder(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -62,7 +63,7 @@ export const getMonthlyData = createAsyncThunk(
     try {
       return await authService.getMonthlyOrders(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -73,7 +74,7 @@ export const getYearlyData = createAsyncThunk(
     try {
       return await authService.getYearlyStats(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -97,7 +98,7 @@ export const authSlice = createSlice({
       .addCase(login.rejected, (state, action) => {
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         state.isLoading = false;
       })
       .addCase(getOrders.pending, (state) => {
@@ -113,7 +114,7 @@ export const authSlice = createSlice({
       .addCase(getOrders.rejected, (state, action) => {
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         state.isLoading = false;
       })
       .addCase(updateAOrder.pending, (state) => {
@@ -131,7 +132,7 @@ export const authSlice = createSlice({
       .addCase(updateAOrder.rejected, (state, action) => {
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         state.isLoading = false;
       })
       .addCase(getaOrder.pending, (state) => {
@@ -147,7 +148,7 @@ export const authSlice = createSlice({
       .addCase(getaOrder.rejected, (state, action) => {
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         state.isLoading = false;
       })
       .addCase(getMonthlyData.pending, (state) => {
@@ -163,7 +164,7 @@ export const authSlice = createSlice({
       .addCase(getMonthlyData.rejected, (state, action) => {
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         state.isLoading = false;
       })
       .addCase(getYearlyData.pending, (state) => {
@@ -179,7 +180,7 @@ export const authSlice = createSlice({
       .addCase(getYearlyData.rejected, (state, action) => {
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         state.isLoading = false;
       });
   },

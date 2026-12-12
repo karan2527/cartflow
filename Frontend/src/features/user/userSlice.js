@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import { authService } from "./userService";
 import { toast } from "react-toastify";
+import { getErrorMessage } from "../../utils/axiosConfig";
 
 export const registerUser = createAsyncThunk(
   "auth/register",
@@ -8,7 +9,7 @@ export const registerUser = createAsyncThunk(
     try {
       return await authService.register(userData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -19,26 +20,25 @@ export const loginUser = createAsyncThunk(
     try {
       return await authService.login(userData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
 
 export const getuserProductWishlist = createAsyncThunk(
   "user/wishlist",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await authService.getUserWislist();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
 
-// The thunks reject with the axios error; show the backend's message
-// (e.g. "Only 2 left in stock") instead of a generic one.
-const getServerMessage = (action) =>
-  action.payload?.response?.data?.message || "Something Went Wrong!";
+// The thunks reject with the backend's message (e.g. "Only 2 left in stock"),
+// already turned into a plain string by getErrorMessage.
+const getServerMessage = (action) => action.payload || "Something went wrong!";
 
 export const addProdToCart = createAsyncThunk(
   "user/cart/add",
@@ -46,7 +46,7 @@ export const addProdToCart = createAsyncThunk(
     try {
       return await authService.addToCart(cartData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -57,7 +57,7 @@ export const getUserCart = createAsyncThunk(
     try {
       return await authService.getCart(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -68,18 +68,18 @@ export const deleteUserCart = createAsyncThunk(
     try {
       return await authService.emptyCart(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
 
 export const getOrders = createAsyncThunk(
   "user/orders/get",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await authService.getUserOrders();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -90,7 +90,7 @@ export const deleteCartProduct = createAsyncThunk(
     try {
       return await authService.removeProductFromCart(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -101,7 +101,7 @@ export const updateCartProduct = createAsyncThunk(
     try {
       return await authService.updateProductFromCart(cartDetail);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -112,7 +112,7 @@ export const updateProfile = createAsyncThunk(
     try {
       return await authService.updateUser(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -123,7 +123,7 @@ export const forgotPasswordToken = createAsyncThunk(
     try {
       return await authService.forgotPasswordToken(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -134,7 +134,7 @@ export const resetPassword = createAsyncThunk(
     try {
       return await authService.resetPass(data);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -175,9 +175,9 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         if (state.isError === true) {
-          toast.error(action.payload.response.data.message);
+          toast.error(getServerMessage(action));
         }
       })
       .addCase(loginUser.pending, (state) => {
@@ -198,9 +198,9 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         if (state.isError === true) {
-          toast.error(action.payload.response.data.message);
+          toast.error(getServerMessage(action));
         }
       })
       .addCase(getuserProductWishlist.pending, (state) => {
@@ -216,7 +216,7 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(addProdToCart.pending, (state) => {
         state.isLoading = true;
@@ -234,7 +234,7 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         toast.error(getServerMessage(action));
       })
       .addCase(getUserCart.pending, (state) => {
@@ -250,7 +250,7 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(deleteCartProduct.pending, (state) => {
         state.isLoading = true;
@@ -268,9 +268,9 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         if (state.isError) {
-          toast.error("Something Went Wrong!");
+          toast.error(getServerMessage(action));
         }
       })
       .addCase(updateCartProduct.pending, (state) => {
@@ -289,7 +289,7 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         if (state.isError) {
           toast.error(getServerMessage(action));
         }
@@ -307,7 +307,7 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(updateProfile.pending, (state) => {
         state.isLoading = true;
@@ -337,9 +337,9 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         if (state.isError) {
-          toast.error("Something Went Wrong!");
+          toast.error(getServerMessage(action));
         }
       })
 
@@ -363,9 +363,9 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         if (state.isError) {
-          toast.error("Something Went Wrong!");
+          toast.error(getServerMessage(action));
         }
       })
       .addCase(resetPassword.pending, (state) => {
@@ -384,9 +384,9 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
         if (state.isError) {
-          toast.error("Something Went Wrong!");
+          toast.error(getServerMessage(action));
         }
       })
       .addCase(deleteUserCart.pending, (state) => {
@@ -402,7 +402,7 @@ export const authSlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(resetState, () => initialState);
   },

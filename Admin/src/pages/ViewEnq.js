@@ -1,9 +1,9 @@
+import { toast } from "react-toastify";
 import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   getAEnquiry,
-  resetState,
   updateAEnquiry,
 } from "../features/enquiry/enquirySlice";
 import { BiArrowBack } from "react-icons/bi";
@@ -23,13 +23,12 @@ const ViewEnq = () => {
     navigate(-1);
   };
   const setEnquiryStatus = (e, i) => {
-    console.log(e, i);
     const data = { id: i, enqData: e };
-    dispatch(updateAEnquiry(data));
-    dispatch(resetState());
-    setTimeout(() => {
-      dispatch(getAEnquiry(getEnqId));
-    }, 100);
+    dispatch(updateAEnquiry(data))
+      .unwrap()
+      .then(() => toast.success("Status updated"))
+      .catch((message) => toast.error(message))
+      .finally(() => dispatch(getAEnquiry(getEnqId)));
   };
   return (
     <div>

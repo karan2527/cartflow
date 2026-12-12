@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import React, { useEffect, useState } from "react";
 import { Table } from "antd";
 import { BiEdit } from "react-icons/bi";
@@ -45,7 +46,6 @@ const Blogcatlist = () => {
     dispatch(getCategories());
   }, []);
   const bCatState = useSelector((state) => state.bCategory.bCategories);
-  console.log(bCatState);
   const data1 = [];
   for (let i = 0; i < bCatState.length; i++) {
     data1.push({
@@ -70,11 +70,13 @@ const Blogcatlist = () => {
     });
   }
   const deleteBlogCategory = (e) => {
-    dispatch(deleteABlogCat(e));
     setOpen(false);
-    setTimeout(() => {
-      dispatch(getCategories());
-    }, 100);
+    // Reload the list once the delete has really finished (was a guessed 100 ms wait).
+    dispatch(deleteABlogCat(e))
+      .unwrap()
+      .then(() => toast.success("Deleted"))
+      .catch((message) => toast.error(message))
+      .finally(() => dispatch(getCategories()));
   };
   return (
     <div>

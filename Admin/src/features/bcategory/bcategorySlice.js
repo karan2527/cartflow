@@ -1,13 +1,14 @@
 import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import bCategoryService from "./bcategoryService";
+import { getErrorMessage } from "../../utils/axiosconfig";
 
 export const getCategories = createAsyncThunk(
   "blogCategory/get-categories",
-  async (thunkAPI) => {
+  async (_, thunkAPI) => {
     try {
       return await bCategoryService.getBlogCategories();
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -17,7 +18,7 @@ export const createNewblogCat = createAsyncThunk(
     try {
       return await bCategoryService.createBlogCategory(catData);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -28,7 +29,7 @@ export const getABlogCat = createAsyncThunk(
     try {
       return await bCategoryService.getBlogCategory(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -38,7 +39,7 @@ export const updateABlogCat = createAsyncThunk(
     try {
       return await bCategoryService.updateBlogCategory(blogCat);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -49,7 +50,7 @@ export const deleteABlogCat = createAsyncThunk(
     try {
       return await bCategoryService.deleteBlogCategory(id);
     } catch (error) {
-      return thunkAPI.rejectWithValue(error);
+      return thunkAPI.rejectWithValue(getErrorMessage(error));
     }
   }
 );
@@ -80,7 +81,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(createNewblogCat.pending, (state) => {
         state.isLoading = true;
@@ -95,7 +96,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(getABlogCat.pending, (state) => {
         state.isLoading = true;
@@ -110,7 +111,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(updateABlogCat.pending, (state) => {
         state.isLoading = true;
@@ -125,7 +126,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(deleteABlogCat.pending, (state) => {
         state.isLoading = true;
@@ -140,7 +141,7 @@ export const pCategorySlice = createSlice({
         state.isLoading = false;
         state.isError = true;
         state.isSuccess = false;
-        state.message = action.error;
+        state.message = action.payload || action.error?.message;
       })
       .addCase(resetState, () => initialState);
   },

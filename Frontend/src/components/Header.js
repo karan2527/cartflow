@@ -11,6 +11,7 @@ import { Typeahead } from "react-bootstrap-typeahead";
 import "react-bootstrap-typeahead/css/Typeahead.css";
 import { getAProduct } from "../features/products/productSlilce";
 import { getUserCart } from "../features/user/userSlice";
+import { logout } from "../utils/axiosConfig";
 
 const Header = () => {
   const dispatch = useDispatch();
@@ -20,31 +21,20 @@ const Header = () => {
   const [paginate, setPaginate] = useState(true);
   const productState = useSelector((state) => state?.product?.product);
   const navigate = useNavigate();
+  const isLoggedIn = Boolean(authState?.user?.token);
 
-  const getTokenFromLocalStorage = localStorage.getItem("customer")
-    ? JSON.parse(localStorage.getItem("customer"))
-    : null;
-
-  const config2 = {
-    headers: {
-      Authorization: `Bearer ${
-        getTokenFromLocalStorage !== null ? getTokenFromLocalStorage.token : ""
-      }`,
-      Accept: "application/json",
-    },
-  };
-
+  // Only logged-in users have a cart (this used to fire a 401 for every visitor).
   useEffect(() => {
-    dispatch(getUserCart(config2));
-  }, []);
+    if (isLoggedIn) dispatch(getUserCart());
+  }, [isLoggedIn, dispatch]);
 
   const [productOpt, setProductOpt] = useState([]);
   useEffect(() => {
-    let sum = 0;
-    for (let index = 0; index < cartState?.length; index++) {
-      sum = sum + Number(cartState[index].quantity) * cartState[index].price;
-      setTotal(sum);
-    }
+    const sum = (cartState || []).reduce(
+      (total, item) => total + Number(item.quantity) * item.price,
+      0
+    );
+    setTotal(sum);
   }, [cartState]);
 
   useEffect(() => {
@@ -56,9 +46,10 @@ const Header = () => {
     setProductOpt(data);
   }, [productState]);
 
-  const handleLogout = () => {
-    localStorage.clear();
-    window.location.reload();
+  // Ends the session on the server too, so the refresh cookie stops working.
+  const handleLogout = async () => {
+    await logout();
+    window.location.assign("/");
   };
   return (
     <>

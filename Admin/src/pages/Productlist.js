@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import React, { useEffect, useState } from "react";
 import { Table } from "antd";
 import { BiEdit } from "react-icons/bi";
@@ -88,15 +89,19 @@ const Productlist = () => {
     });
   }
   const deleteProduct = (e) => {
-    dispatch(deleteAProduct(e));
-    dispatch(delImg(e));
-
     setOpen(false);
-    setTimeout(() => {
-      dispatch(getProducts());
-    }, 100);
+    // The images to remove from Cloudinary. (This used to call delImg with the
+    // record's own id, which is not an image id, so the images were never deleted.)
+    const images = productState?.find((item) => item._id === e)?.images || [];
+    dispatch(deleteAProduct(e))
+      .unwrap()
+      .then(() => {
+        images.forEach((image) => image?.public_id && dispatch(delImg(image.public_id)));
+        toast.success("Deleted");
+      })
+      .catch((message) => toast.error(message))
+      .finally(() => dispatch(getProducts()));
   };
-  console.log(data1);
   return (
     <div>
       <h3 className="mb-4 title">Products</h3>
