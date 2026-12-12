@@ -11,6 +11,7 @@ import {
   getUserCart,
   updateCartProduct,
 } from "../features/user/userSlice";
+import { getProductImage } from "../utils/productImage";
 
 const Cart = () => {
   const getTokenFromLocalStorage = localStorage.getItem("customer")
@@ -90,7 +91,7 @@ const Cart = () => {
                     <div className="cart-col-1 gap-15 d-flex align-items-center">
                       <div className="w-25">
                         <img
-                          src={item?.productId.images[0].url}
+                          src={getProductImage(item?.productId)}
                           className="img-fluid"
                           alt="product image"
                         />

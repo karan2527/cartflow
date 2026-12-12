@@ -12,9 +12,12 @@ var couponSchema = new mongoose.Schema({
     type: Date,
     required: true,
   },
+  // Percentage off.
   discount: {
     type: Number,
     required: true,
+    min: [1, "Discount must be between 1 and 100"],
+    max: [100, "Discount must be between 1 and 100"],
   },
 });
 

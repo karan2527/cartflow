@@ -23,18 +23,18 @@ identity and permissions, and secrets live only in environment config.**
 | S5 | Payment amount, cart price and order total come from the client | Frontend computes totals and sends them | Compute totals from DB prices on the server. Never trust the client for anything that costs money. Cart stores the DB price; checkout re-prices the cart from current DB prices + server shipping fee; client amount ignored | Fixed |
 | S6 | Payment "verification" just echoes input | Step left unimplemented | Verify Razorpay HMAC-SHA256 signature of `order_id|payment_id` with the secret; add webhook as source of truth; make it idempotent so duplicate callbacks don't double-create. HMAC-SHA256 check with `timingSafeEqual`, order looked up by Razorpay order id AND user (no IDOR), atomic pending to paid claim makes duplicate callbacks no-ops. Razorpay webhook (`payment.captured`, `order.paid`, `payment.failed`) verifies the raw-body HMAC and runs the same fulfilment, so a customer who closes the tab after paying still gets the order | Fixed |
 | S7 | Password hashes and refresh tokens in responses | Whole user document returned / populated | `select: false` on sensitive fields + `toJSON` transform. Defense in depth: hashes shouldn't leave the DB. `select: false` on password, refresh/reset tokens + `toJSON` transform; order responses populate only name/email/mobile; `role` enum | Fixed |
-| S8 | Access and refresh tokens share one secret | Same `JWT_SECRET` for both | Separate secrets (and a `type` claim) so a refresh token can't be used as an access token | Planned |
+| S8 | Access and refresh tokens share one secret | Same `JWT_SECRET` for both | Separate secrets (and a `type` claim) so a refresh token can't be used as an access token. `REFRESH_TOKEN_SECRET` + `type` claim (`access`/`refresh`); refresh verifies type, matches the stored token and rotates it; cookie HttpOnly, SameSite (Lax in dev, None+Secure in prod), same options on set and clear | Fixed |
 | S9 | Auth middleware ignores `isBlocked` and deleted users | Only verifies signature | Reject if user missing or blocked; return 401/403. A valid signature isn't the same as a valid account. Middleware rejects deleted (401) and blocked (403) users; blocked users also can't log in | Fixed |
 | S10 | Revenue analytics not admin-only | Missing `isAdmin` | Add `isAdmin` | Fixed |
 | S11 | Enquiry list (PII) is public | GET routes left open | Protect GET routes with admin auth. Admin panel now sends its token | Fixed |
-| S12 | Stored XSS via `dangerouslySetInnerHTML`, token in localStorage | Rich text rendered raw | Sanitize with DOMPurify; longer term keep tokens out of localStorage. XSS + localStorage token = session theft | Planned |
+| S12 | Stored XSS via `dangerouslySetInnerHTML`, token in localStorage | Rich text rendered raw | Sanitize with DOMPurify; longer term keep tokens out of localStorage. XSS + localStorage token = session theft. Backend cleans descriptions on save with `sanitize-html` (Quill tags only); storefront renders through DOMPurify (`toSafeHtml`), blog previews use plain text. Token still in localStorage (moving it to memory + cookie is a bigger refactor) | Fixed |
 | S13 | NoSQL operator injection in product filter | Query string turned straight into a Mongo filter | Allowlist filter keys and operators, enable `sanitizeFilter`. Filter built from an allowlist (brand, category, tags, color, price/totalrating ranges, sort, fields), escaped `q` title search, limit capped at 100. Plus a middleware rejecting any `$` key in body/query/params (stops `{"email": {"$ne": null}}` login tricks). Global `sanitizeFilter` not used: it would also neutralise our own intentional `$gte`/`$in` queries | Fixed |
 | S14 | Change password doesn't ask for current password | Missing check | Require current password so a stolen session can't lock the owner out. Also min 8 chars on register/reset/change; `passwordChangedAt` makes tokens issued before the change invalid; other sessions logged out | Fixed |
 | S15 | Stack traces sent to clients | Error handler always includes `stack` | Only in development. Stack traces leak internals. Controlled by `NODE_ENV` | Fixed |
 | S16 | Open CORS, no helmet, no rate limit | Defaults never tightened | CORS allowlist, `helmet`, rate limit login/reset to stop brute force. `helmet`, CORS allowlist from `CORS_ORIGINS`, rate limits (10/15 min on login/register/reset, 300 on the API), 100kb body limit, `TRUST_PROXY` for hosting behind a proxy | Fixed |
-| S17 | Status, stars, quantity accept any value | No validation layer | Joi/Zod validation middleware; enums in schema | Planned |
-| S18 | Upload filter trusts client mimetype | Header is client-controlled | Check file signature (magic bytes) | Planned |
-| S19 | 45 vulnerable dependencies | Old lockfile | `npm audit fix`, upgrade, add CI check | Planned |
+| S17 | Status, stars, quantity accept any value | No validation layer | Joi/Zod validation middleware; enums in schema. Validated by hand where it matters (enquiry status enum, rating 1-5, cart/product quantity and price, coupon discount 1-100 and expiry, shipping info); a schema library (Joi/Zod) for every route is still to do | Partly fixed |
+| S18 | Upload filter trusts client mimetype | Header is client-controlled | Check file signature (magic bytes). Multer memory storage, JPEG/PNG/WebP only, real format checked by decoding with sharp, resized to max 1200px and re-encoded as JPEG (drops hidden payloads and EXIF), buffers streamed to Cloudinary | Fixed |
+| S19 | 45 vulnerable dependencies | Old lockfile | `npm audit fix`, upgrade, add CI check. Backend 48 → 2 (dev-only nodemon/minimatch): bcrypt 6 (also removes the DEP0169 warning), Mongoose 9, Cloudinary 2, multer 2, sharp 0.35, nodemailer 10, Express 4.22, body-parser removed. React apps: safe `npm audit fix`; the rest come from react-scripts 5 (CRA, unmaintained) build tooling | Fixed |
 | S20 | Reset link hardcoded to localhost | Dev URL in code | `CLIENT_URL` env var | Fixed |
 
 ## Bugs
@@ -51,26 +51,26 @@ identity and permissions, and secrets live only in environment config.**
 | B8 | Yearly stats key defined twice | Copy-paste | Remove duplicate. **Fixed** |
 | B9 | Cart quantity update can 500 / race | No null check, `save()` not awaited | Check item, `await save()`, validate quantity. Also checks quantity against stock and scopes the item to the user. **Fixed** |
 | B10 | Get/update order 500 on bad ID | No validation or null check | Validate ID, return 404 |
-| B11 | Rating crashes on bad product | No existence check | 404 if missing; scope update to the product |
-| B12 | Image resize has no effect | Writes resized file then deletes it | Resize in memory, upload the result |
-| B13 | Failed Cloudinary uploads look successful | Promise resolves on error | Reject on error, await deletes |
-| B14 | Blog image upload throws | Imports module object as a function | Destructure `{ cloudinaryUploadImg }` |
+| B11 | Rating crashes on bad product | No existence check | 404 if missing; scope update to the product. **Fixed: product checked first, update scoped to the product, stars 1-5** |
+| B12 | Image resize has no effect | Writes resized file then deletes it | Resize in memory, upload the result. **Fixed: resize happens in memory and the resized buffer is what gets uploaded** |
+| B13 | Failed Cloudinary uploads look successful | Promise resolves on error | Reject on error, await deletes. **Fixed: helpers reject on error (upload returns 502), delete is awaited (404 if missing)** |
+| B14 | Blog image upload throws | Imports module object as a function | Destructure `{ cloudinaryUploadImg }`. **Fixed** |
 | B15 | Orders created with no items | Items built on mount before cart loads | Build order from the server-side cart. Order built on the server from the DB cart at checkout. **Fixed** |
 | B16 | Paid customer can lose cart and order | Cart deleted without waiting for order creation | Server creates order and clears cart in one transaction. Order created before payment; payment verification marks it paid, reduces stock and clears the cart in one MongoDB transaction. **Fixed** |
-| B17 | Product page crashes with no images | `images[0].url` without optional chaining | `images?.[0]?.url` |
+| B17 | Pages crash when a product or blog has no images | `images[0].url` read in 10+ places with no check; one product without images (e.g. failed upload) crashed the home page | One helper (`Frontend/src/utils/productImage.js`: `getProductImage`, `getBlogImage`) used everywhere, falling back to a local placeholder. Placeholder paths start with `/` so they work on nested routes like `/product/:id`. Single blog page now shows the blog's own image instead of a fixed one. **Fixed** |
 | B18 | Cart page opens before add completes | `navigate` passed as 2nd arg to `dispatch` | `await dispatch(...).unwrap()` then navigate. Navigate only after the server accepts the item; cart errors (e.g. "Only 2 left") now show the server message. **Fixed** |
 | B19 | Admin Orders page empty | Request sent without token | Shared axios instance with auth interceptor |
 | B20 | Expired token breaks everything silently | Auth header computed once at module load, no refresh | Interceptor reads token per request, handles 401 with refresh/logout |
 | B21 | Effect runs every render; popular list wrong | Missing deps array; logic in wrong branch | Correct deps and filter with `.filter()` |
-| B22 | Auth/validation errors return 500 | Errors thrown while status is still 200 | `ApiError` class carrying the right status code. Partly: `ApiError` added and used in auth, cart, checkout and payment; other controllers still to migrate. **Partly fixed** |
+| B22 | Auth/validation errors return 500 | Errors thrown while status is still 200 | `ApiError` class carrying the right status code. **Fixed: `ApiError` everywhere, `validateMongoDbId` returns 400, errorHandler maps ValidationError/CastError → 400 and duplicate key 11000 → 409, every `try { } catch (e) { throw new Error(e) }` removed, 404s for missing records** |
 
 ## Architecture and code quality
 
-- **`catch (e) { throw new Error(e) }` everywhere**: loses error type; `express-async-handler` already forwards errors. Remove and use typed errors.
+- **`catch (e) { throw new Error(e) }` everywhere**: loses error type; `express-async-handler` already forwards errors. Remove and use typed errors. **Done.**
 - **No validation layer**: add schema validation middleware so controllers only see clean data.
 - **`userCtrl.js` does everything**: split by domain and move order/payment logic to a service so it can be unit tested and wrapped in a transaction.
 - **Inconsistent REST design** (`DELETE` to update quantity, `getaOrder`): resource-based routes and one response shape make clients simpler.
-- **Five identical CRUD controllers**: a generic factory follows DRY.
+- **Five identical CRUD controllers**: a generic factory follows DRY. **Done:** `utils/crudFactory.js` builds create/update/delete/get handlers with a field allowlist (no mass assignment), validators on update and 404s; brand, colour, both category types, coupon and enquiry use it.
 - **Duplicated auth header code in pages**: one axios instance with interceptors.
 - **`setTimeout` to wait for requests**: guessing timing causes races; await the thunk instead.
 - **Schema gaps**: unused `User.cart`, no enums, category/brand as strings, `country` dropped silently.

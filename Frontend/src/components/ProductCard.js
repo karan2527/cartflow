@@ -12,6 +12,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { addToWishlist } from "../features/products/productSlilce";
 import { AiFillHeart, AiOutlineHeart } from "react-icons/ai";
 import { useState } from "react";
+import { getProductImage } from "../utils/productImage";
 
 const ProductCard = (props) => {
   const navigate = useNavigate();
@@ -74,7 +75,7 @@ const ProductCard = (props) => {
 
               <div className="product-image">
                 <img
-                  src={item?.images[0]?.url}
+                  src={getProductImage(item)}
                   // className="img-fluid d"
                   alt="product image"
                   height={"250px"}
@@ -82,7 +83,7 @@ const ProductCard = (props) => {
                   onClick={() => navigate("/product/" + item?._id)}
                 />
                 <img
-                  src={item?.images[0]?.url}
+                  src={getProductImage(item, 1)}
                   // className="img-fluid d"
                   alt="product image"
                   height={"250px"}

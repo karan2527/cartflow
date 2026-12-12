@@ -6,6 +6,7 @@ import Container from "../components/Container";
 import { useDispatch, useSelector } from "react-redux";
 import { getAllBlogs } from "../features/blogs/blogSlice";
 import moment from "moment";
+import { getBlogImage } from "../utils/productImage";
 
 const Blog = () => {
   const blogState = useSelector((state) => state?.blog?.blog);
@@ -47,7 +48,7 @@ const Blog = () => {
                         id={item?._id}
                         title={item?.title}
                         description={item?.description}
-                        image={item?.images[0]?.url}
+                        image={getBlogImage(item)}
                         date={moment(item?.createdAt).format(
                           "MMMM Do YYYY, h:mm a"
                         )}

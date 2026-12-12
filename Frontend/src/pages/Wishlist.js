@@ -5,6 +5,7 @@ import Container from "../components/Container";
 import { useDispatch, useSelector } from "react-redux";
 import { addToWishlist } from "../features/products/productSlilce";
 import { getuserProductWishlist } from "../features/user/userSlice";
+import { getProductImage } from "../utils/productImage";
 const Wishlist = () => {
   const dispatch = useDispatch();
   useEffect(() => {
@@ -45,11 +46,7 @@ const Wishlist = () => {
                     />
                     <div className="wishlist-card-image">
                       <img
-                        src={
-                          item?.images[0].url
-                            ? item?.images[0].url
-                            : "images/watch.jpg"
-                        }
+                        src={getProductImage(item)}
                         className="img-fluid w-100"
                         alt="watch"
                       />

@@ -20,6 +20,7 @@ import { getAllProducts } from "../features/products/productSlilce";
 import ReactStars from "react-rating-stars-component";
 import { addToWishlist } from "../features/products/productSlilce";
 import { AiFillHeart, AiOutlineHeart } from "react-icons/ai";
+import { getProductImage, getBlogImage } from "../utils/productImage";
 
 const Home = () => {
   const blogState = useSelector((state) => state?.blog?.blog);
@@ -232,7 +233,7 @@ const Home = () => {
                       </div>
                       <div className="product-image">
                         <img
-                          src={item?.images[0]?.url}
+                          src={getProductImage(item)}
                           //className="img-fluid d"
                           alt="product image"
                           height={"250px"}
@@ -240,7 +241,7 @@ const Home = () => {
                           onClick={() => navigate("/product/" + item?._id)}
                         />
                         <img
-                          src={item?.images[0]?.url}
+                          src={getProductImage(item)}
                           //className="img-fluid d"
                           alt="product image"
                           height={"250px"}
@@ -368,7 +369,7 @@ const Home = () => {
                     brand={item?.brand}
                     totalrating={item?.totalrating.toString()}
                     price={item?.price}
-                    img={item?.images[0].url}
+                    img={getProductImage(item)}
                     sold={item?.sold}
                     quantity={item?.quantity}
                   />
@@ -403,7 +404,7 @@ const Home = () => {
                       </div>
                       <div className="product-image">
                         <img
-                          src={item?.images[0].url}
+                          src={getProductImage(item)}
                           // className="img-fluid d"
                           alt="product image"
                           height={"250px"}
@@ -411,7 +412,7 @@ const Home = () => {
                           onClick={() => navigate("/product/" + item?._id)}
                         />
                         <img
-                          src={item?.images[0].url}
+                          src={getProductImage(item)}
                           // className="img-fluid d"
                           alt="product image"
                           height={"250px"}
@@ -509,7 +510,7 @@ const Home = () => {
                       id={item?._id}
                       title={item?.title}
                       description={item?.description}
-                      image={item?.images[0]?.url}
+                      image={getBlogImage(item)}
                       date={moment(item?.createdAt).format(
                         "MMMM Do YYYY, h:mm a"
                       )}

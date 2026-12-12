@@ -72,11 +72,12 @@ var userSchema = new mongoose.Schema(
 
 const MIN_PASSWORD_LENGTH = 8;
 
-userSchema.pre("save", async function (next) {
-  // Only hash when the password itself changed. Without `return`, this hook
-  // used to fall through and hash the already-hashed password on every save.
+userSchema.pre("save", async function () {
+  // Only hash when the password itself changed. (Before, `next()` was called
+  // without `return`, so the hook fell through and re-hashed the already-hashed
+  // password on every save.) Mongoose 9 uses async hooks with no `next`.
   if (!this.isModified("password")) {
-    return next();
+    return;
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
@@ -86,7 +87,6 @@ userSchema.pre("save", async function (next) {
   if (!this.isNew) {
     this.passwordChangedAt = new Date(Date.now() - 1000);
   }
-  next();
 });
 userSchema.methods.isPasswordMatched = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);

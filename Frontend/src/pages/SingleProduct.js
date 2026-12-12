@@ -19,6 +19,8 @@ import {
 } from "../features/products/productSlilce";
 import { toast } from "react-toastify";
 import { addProdToCart, getUserCart } from "../features/user/userSlice";
+import { toSafeHtml } from "../utils/sanitizeHtml";
+import { getProductImage } from "../utils/productImage";
 
 const SingleProduct = () => {
   const [color, setColor] = useState(null);
@@ -74,9 +76,7 @@ const SingleProduct = () => {
     height: 600,
     zoomWidth: 600,
 
-    img: productState?.images[0].url
-      ? productState?.images[0].url
-      : "https://images.pexels.com/photos/190819/pexels-photo-190819.jpeg?cs=srgb&dl=pexels-fernando-arcos-190819.jpg&fm=jpg",
+    img: getProductImage(productState),
   };
 
   const [orderedProduct, setorderedProduct] = useState(true);
@@ -145,9 +145,9 @@ const SingleProduct = () => {
               </div>
             </div>
             <div className="other-product-images d-flex flex-wrap gap-15">
-              {productState?.images.map((item, index) => {
+              {productState?.images?.map((item, index) => {
                 return (
-                  <div>
+                  <div key={item?.public_id || index}>
                     <img src={item?.url} className="img-fluid" alt="" />
                   </div>
                 );
@@ -313,7 +313,9 @@ const SingleProduct = () => {
             <h4>Description</h4>
             <div className="bg-white p-3">
               <p
-                dangerouslySetInnerHTML={{ __html: productState?.description }}
+                dangerouslySetInnerHTML={{
+                  __html: toSafeHtml(productState?.description),
+                }}
               ></p>
             </div>
           </div>

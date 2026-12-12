@@ -3,57 +3,62 @@ const User = require("../models/userModel");
 const asyncHandler = require("express-async-handler");
 const slugify = require("slugify");
 const validateMongoDbId = require("../utils/validateMongoDbId");
+const ApiError = require("../utils/ApiError");
+const pickFields = require("../utils/pickFields");
+const { sanitizeRichText } = require("../utils/sanitizeHtml");
 const { buildProductQuery } = require("../utils/productQuery");
 
-const createProduct = asyncHandler(async (req, res) => {
-  try {
-    if (req.body.title) {
-      req.body.slug = slugify(req.body.title);
-    }
-    const newProduct = await Product.create(req.body);
-    res.json(newProduct);
-  } catch (error) {
-    throw new Error(error);
+// Fields an admin may set. sold, ratings and totalrating are maintained by the
+// server (orders and reviews), so a request can't fake them.
+const PRODUCT_FIELDS = [
+  "title", "description", "price", "category", "brand", "quantity", "color", "tags", "images",
+];
+
+const cleanProductInput = (body) => {
+  const data = pickFields(body, PRODUCT_FIELDS);
+  if (data.title !== undefined) data.slug = slugify(String(data.title), { lower: true, strict: true });
+  if (data.description !== undefined) data.description = sanitizeRichText(data.description);
+  if (data.price !== undefined && !(Number(data.price) >= 0)) {
+    throw new ApiError(400, "Price must be a number of 0 or more");
   }
+  if (data.quantity !== undefined && !(Number.isInteger(Number(data.quantity)) && Number(data.quantity) >= 0)) {
+    throw new ApiError(400, "Quantity must be a whole number of 0 or more");
+  }
+  return data;
+};
+
+const createProduct = asyncHandler(async (req, res) => {
+  const newProduct = await Product.create(cleanProductInput(req.body));
+  res.status(201).json(newProduct);
 });
 
 const updateProduct = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
-  try {
-    if (req.body.title) {
-      req.body.slug = slugify(req.body.title);
-    }
-    const updateProduct = await Product.findByIdAndUpdate(id, req.body, {
-      new: true,
-    });
-    res.json(updateProduct);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const updated = await Product.findByIdAndUpdate(id, cleanProductInput(req.body), {
+    returnDocument: "after",
+    runValidators: true,
+  });
+  if (!updated) throw new ApiError(404, "Product not found");
+  res.json(updated);
 });
 
 const deleteProduct = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
-  try {
-    const deletedProduct = await Product.findByIdAndDelete(id);
-
-    res.json(deletedProduct);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const deletedProduct = await Product.findByIdAndDelete(id);
+  if (!deletedProduct) throw new ApiError(404, "Product not found");
+  res.json(deletedProduct);
 });
 
 const getaProduct = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
-  try {
-    const findProduct = await Product.findById(id).populate("color");
-    res.json(findProduct);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const findProduct = await Product.findById(id)
+    .populate("color")
+    .populate("ratings.postedby", "firstname lastname");
+  if (!findProduct) throw new ApiError(404, "Product not found");
+  res.json(findProduct);
 });
 
 // GET /api/product?brand=&category=&tags=&color=&price[gte]=&price[lte]=&q=&sort=&fields=&page=&limit=
@@ -69,91 +74,52 @@ const getAllProduct = asyncHandler(async (req, res) => {
 const addToWishlist = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   const { prodId } = req.body;
-  try {
-    const user = await User.findById(_id);
-    const alreadyadded = user.wishlist.find((id) => id.toString() === prodId);
-    if (alreadyadded) {
-      let user = await User.findByIdAndUpdate(
-        _id,
-        {
-          $pull: { wishlist: prodId },
-        },
-        {
-          new: true,
-        }
-      );
-      res.json(user);
-    } else {
-      let user = await User.findByIdAndUpdate(
-        _id,
-        {
-          $push: { wishlist: prodId },
-        },
-        {
-          new: true,
-        }
-      );
-      res.json(user);
-    }
-  } catch (error) {
-    throw new Error(error);
-  }
+  validateMongoDbId(prodId);
+  if (!(await Product.exists({ _id: prodId }))) throw new ApiError(404, "Product not found");
+  const alreadyAdded = req.user.wishlist.some((id) => id.toString() === prodId);
+  // $addToSet / $pull are single atomic updates (no duplicates from double clicks).
+  const user = await User.findByIdAndUpdate(
+    _id,
+    alreadyAdded ? { $pull: { wishlist: prodId } } : { $addToSet: { wishlist: prodId } },
+    { returnDocument: "after" }
+  );
+  res.json(user);
 });
 
 const rating = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   const { star, prodId, comment } = req.body;
-  try {
-    const product = await Product.findById(prodId);
-    let alreadyRated = product.ratings.find(
-      (userId) => userId.postedby.toString() === _id.toString()
-    );
-    if (alreadyRated) {
-      const updateRating = await Product.updateOne(
-        {
-          ratings: { $elemMatch: alreadyRated },
-        },
-        {
-          $set: { "ratings.$.star": star, "ratings.$.comment": comment },
-        },
-        {
-          new: true,
-        }
-      );
-    } else {
-      const rateProduct = await Product.findByIdAndUpdate(
-        prodId,
-        {
-          $push: {
-            ratings: {
-              star: star,
-              comment: comment,
-              postedby: _id,
-            },
-          },
-        },
-        {
-          new: true,
-        }
-      );
-    }
-    const getallratings = await Product.findById(prodId);
-    let totalRating = getallratings.ratings.length;
-    let ratingsum = getallratings.ratings
-      .map((item) => item.star)
-      .reduce((prev, curr) => prev + curr, 0);
-    let actualRating = Math.round(ratingsum / totalRating);
-    let finalproduct = await Product.findByIdAndUpdate(
-      prodId,
-      {
-        totalrating: actualRating,
-      },
-      { new: true }
-    );
-    res.json(finalproduct);
-  } catch (error) {
-    throw new Error(error);
+  validateMongoDbId(prodId);
+  const stars = Number(star);
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+    throw new ApiError(400, "Rating must be a whole number from 1 to 5");
   }
+  if (comment !== undefined && (typeof comment !== "string" || comment.length > 1000)) {
+    throw new ApiError(400, "Comment must be text of at most 1000 characters");
+  }
+
+  const product = await Product.findById(prodId);
+  if (!product) throw new ApiError(404, "Product not found");
+
+  // Update this user's existing rating on THIS product, or add a new one.
+  // (Before, the update matched on the rating sub-document alone, without the
+  // product id, and crashed with a 500 if the product didn't exist: B11.)
+  const updated = await Product.updateOne(
+    { _id: prodId, "ratings.postedby": _id },
+    { $set: { "ratings.$.star": stars, "ratings.$.comment": comment } }
+  );
+  if (updated.matchedCount === 0) {
+    await Product.updateOne(
+      { _id: prodId },
+      { $push: { ratings: { star: stars, comment, postedby: _id } } }
+    );
+  }
+
+  const fresh = await Product.findById(prodId);
+  const total = fresh.ratings.reduce((sum, r) => sum + r.star, 0);
+  fresh.totalrating = fresh.ratings.length ? Math.round(total / fresh.ratings.length) : 0;
+  await fresh.save();
+  res.json(fresh);
 });
 
 module.exports = {

@@ -188,8 +188,13 @@ const runInTransaction = async (work) => {
     });
     return result;
   } catch (error) {
+    // Standalone servers reject sessions with code 20 (IllegalOperation); the
+    // wording differs between driver versions, so check both.
     const transactionsUnsupported =
-      error?.code === 20 || /Transaction numbers are only allowed/i.test(error?.message);
+      error?.code === 20 ||
+      /Transaction numbers are only allowed|does not support retryable writes|replica set/i.test(
+        error?.message
+      );
     if (!transactionsUnsupported) throw error;
     return work(null);
   } finally {
@@ -210,7 +215,7 @@ const fulfilPaidOrder = async (orderId, userId, razorpayPaymentId) =>
           "paymentInfo.razorpayPaymentId": razorpayPaymentId,
         },
       },
-      { new: true, session }
+      { returnDocument: "after", session }
     );
     if (!order) return { alreadyProcessed: true };
 

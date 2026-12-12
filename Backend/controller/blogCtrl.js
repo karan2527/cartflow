@@ -1,68 +1,59 @@
 const Blog = require("../models/blogModel");
-const User = require("../models/userModel");
 const asyncHandler = require("express-async-handler");
 const validateMongoDbId = require("../utils/validateMongoDbId");
-const cloudinaryUploadImg = require("../utils/cloudinary");
-const fs = require("fs");
+const ApiError = require("../utils/ApiError");
+const pickFields = require("../utils/pickFields");
+const { sanitizeRichText } = require("../utils/sanitizeHtml");
+// (Before: `const cloudinaryUploadImg = require("../utils/cloudinary")` imported
+// the whole module object, so calling it as a function threw: B14.)
+const { uploadBuffers } = require("./uploadCtrl");
+
+// Fields an admin may set. likes, dislikes, numViews etc. are managed by the server.
+const BLOG_FIELDS = ["title", "description", "category", "images"];
+
+const cleanBlogInput = (body) => {
+  const data = pickFields(body, BLOG_FIELDS);
+  if (data.description !== undefined) data.description = sanitizeRichText(data.description);
+  return data;
+};
+
 const createBlog = asyncHandler(async (req, res) => {
-  try {
-    const newBlog = await Blog.create(req.body);
-    res.json(newBlog);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const newBlog = await Blog.create(cleanBlogInput(req.body));
+  res.status(201).json(newBlog);
 });
 
 const updateBlog = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
-  try {
-    const updateBlog = await Blog.findByIdAndUpdate(id, req.body, {
-      new: true,
-    });
-    res.json(updateBlog);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const updated = await Blog.findByIdAndUpdate(id, cleanBlogInput(req.body), {
+    returnDocument: "after",
+    runValidators: true,
+  });
+  if (!updated) throw new ApiError(404, "Blog not found");
+  res.json(updated);
 });
 
 const getBlog = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
-  try {
-    const getBlog = await Blog.findById(id)
-      .populate("likes")
-      .populate("dislikes");
-    const updateViews = await Blog.findByIdAndUpdate(
-      id,
-      {
-        $inc: { numViews: 1 },
-      },
-      { new: true }
-    );
-    res.json(getBlog);
-  } catch (error) {
-    throw new Error(error);
-  }
+  // One query: increment the view count and return the blog.
+  const blog = await Blog.findByIdAndUpdate(id, { $inc: { numViews: 1 } }, { returnDocument: "after" })
+    .populate("likes", "firstname lastname")
+    .populate("dislikes", "firstname lastname");
+  if (!blog) throw new ApiError(404, "Blog not found");
+  res.json(blog);
 });
+
 const getAllBlogs = asyncHandler(async (req, res) => {
-  try {
-    const getBlogs = await Blog.find();
-    res.json(getBlogs);
-  } catch (error) {
-    throw new Error(error);
-  }
+  res.json(await Blog.find());
 });
 
 const deleteBlog = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
-  try {
-    const deletedBlog = await Blog.findByIdAndDelete(id);
-    res.json(deletedBlog);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const deletedBlog = await Blog.findByIdAndDelete(id);
+  if (!deletedBlog) throw new ApiError(404, "Blog not found");
+  res.json(deletedBlog);
 });
 
 const liketheBlog = asyncHandler(async (req, res) => {
@@ -70,6 +61,7 @@ const liketheBlog = asyncHandler(async (req, res) => {
   validateMongoDbId(blogId);
   // Find the blog which you want to be liked
   const blog = await Blog.findById(blogId);
+  if (!blog) throw new ApiError(404, "Blog not found");
   // find the login user
   const loginUserId = req?.user?._id;
   // find if the user has liked the blog
@@ -85,7 +77,7 @@ const liketheBlog = asyncHandler(async (req, res) => {
         $pull: { dislikes: loginUserId },
         isDisliked: false,
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     res.json(blog);
   }
@@ -96,7 +88,7 @@ const liketheBlog = asyncHandler(async (req, res) => {
         $pull: { likes: loginUserId },
         isLiked: false,
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     res.json(blog);
   } else {
@@ -106,7 +98,7 @@ const liketheBlog = asyncHandler(async (req, res) => {
         $push: { likes: loginUserId },
         isLiked: true,
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     res.json(blog);
   }
@@ -116,6 +108,7 @@ const disliketheBlog = asyncHandler(async (req, res) => {
   validateMongoDbId(blogId);
   // Find the blog which you want to be liked
   const blog = await Blog.findById(blogId);
+  if (!blog) throw new ApiError(404, "Blog not found");
   // find the login user
   const loginUserId = req?.user?._id;
   // find if the user has liked the blog
@@ -131,7 +124,7 @@ const disliketheBlog = asyncHandler(async (req, res) => {
         $pull: { likes: loginUserId },
         isLiked: false,
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     res.json(blog);
   }
@@ -142,7 +135,7 @@ const disliketheBlog = asyncHandler(async (req, res) => {
         $pull: { dislikes: loginUserId },
         isDisliked: false,
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     res.json(blog);
   } else {
@@ -152,7 +145,7 @@ const disliketheBlog = asyncHandler(async (req, res) => {
         $push: { dislikes: loginUserId },
         isDisliked: true,
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     res.json(blog);
   }
@@ -161,32 +154,10 @@ const disliketheBlog = asyncHandler(async (req, res) => {
 const uploadImages = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
-  try {
-    const uploader = (path) => cloudinaryUploadImg(path, "images");
-    const urls = [];
-    const files = req.files;
-    for (const file of files) {
-      const { path } = file;
-      const newpath = await uploader(path);
-      console.log(newpath);
-      urls.push(newpath);
-      fs.unlinkSync(path);
-    }
-    const findBlog = await Blog.findByIdAndUpdate(
-      id,
-      {
-        images: urls.map((file) => {
-          return file;
-        }),
-      },
-      {
-        new: true,
-      }
-    );
-    res.json(findBlog);
-  } catch (error) {
-    throw new Error(error);
-  }
+  if (!(await Blog.exists({ _id: id }))) throw new ApiError(404, "Blog not found");
+  const images = await uploadBuffers(req.files);
+  const blog = await Blog.findByIdAndUpdate(id, { images }, { returnDocument: "after" });
+  res.json(blog);
 });
 
 module.exports = {

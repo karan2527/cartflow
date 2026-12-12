@@ -1,7 +1,7 @@
 const express = require("express");
 const { uploadImages, deleteImages } = require("../controller/uploadCtrl");
 const { isAdmin, authMiddleware } = require("../middlewares/authMiddleware");
-const { uploadPhoto, productImgResize } = require("../middlewares/uploadImage");
+const { uploadPhoto, processImages } = require("../middlewares/uploadImage");
 const router = express.Router();
 
 router.post(
@@ -9,7 +9,7 @@ router.post(
   authMiddleware,
   isAdmin,
   uploadPhoto.array("images", 10),
-  productImgResize,
+  processImages,
   uploadImages
 );
 

@@ -47,6 +47,10 @@ app.use(express.json({ limit: "100kb" }));
 app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 app.use(cookieParser());
 app.use(rejectMongoOperators);
+// Opening the API's address in a browser shows this instead of a 404 page.
+app.get("/", (req, res) => {
+  res.json({ name: "CartFlow API", health: "/health", api: "/api" });
+});
 app.get("/health", (req, res) => {
   res.status(200).json({
     success: true,

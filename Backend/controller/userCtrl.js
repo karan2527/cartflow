@@ -8,7 +8,12 @@ const uniqid = require("uniqid");
 const asyncHandler = require("express-async-handler");
 const { generateToken } = require("../config/jwtToken");
 const validateMongoDbId = require("../utils/validateMongoDbId");
-const { generateRefreshToken } = require("../config/refreshtoken");
+const {
+  generateRefreshToken,
+  verifyRefreshToken,
+  refreshCookieOptions,
+  REFRESH_TOKEN_TTL_MS,
+} = require("../config/refreshtoken");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 const ApiError = require("../utils/ApiError");
@@ -69,7 +74,7 @@ const createUser = asyncHandler(async (req, res) => {
     /**
      * TODO:if user found then thow an error: User already exists
      */
-    throw new Error("User Already Exists");
+    throw new ApiError(409, "User Already Exists");
   }
 });
 
@@ -89,11 +94,11 @@ const loginUserCtrl = asyncHandler(async (req, res) => {
       {
         refreshToken: refreshToken,
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      maxAge: 72 * 60 * 60 * 1000,
+      ...refreshCookieOptions,
+      maxAge: REFRESH_TOKEN_TTL_MS,
     });
     res.json({
       _id: findUser?._id,
@@ -132,11 +137,11 @@ const loginAdmin = asyncHandler(async (req, res) => {
       {
         refreshToken: refreshToken,
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      maxAge: 72 * 60 * 60 * 1000,
+      ...refreshCookieOptions,
+      maxAge: REFRESH_TOKEN_TTL_MS,
     });
     res.json({
       _id: findAdmin?._id,
@@ -155,44 +160,44 @@ const loginAdmin = asyncHandler(async (req, res) => {
 // handle refresh token
 
 const handleRefreshToken = asyncHandler(async (req, res) => {
-  const cookie = req.cookies;
-  if (!cookie?.refreshToken) throw new Error("No Refresh Token in Cookies");
-  const refreshToken = cookie.refreshToken;
-  const user = await User.findOne({ refreshToken });
-  if (!user) throw new Error(" No Refresh token present in db or not matched");
-  jwt.verify(refreshToken, process.env.JWT_SECRET, (err, decoded) => {
-    if (err || user.id !== decoded.id) {
-      throw new Error("There is something wrong with refresh token");
-    }
-    const accessToken = generateToken(user?._id);
-    res.json({ accessToken });
+  const refreshToken = req.cookies?.refreshToken;
+  if (!refreshToken) throw new ApiError(401, "No refresh token");
+
+  let decoded;
+  try {
+    decoded = verifyRefreshToken(refreshToken);
+  } catch (error) {
+    throw new ApiError(401, "Refresh token is invalid or expired, please log in again");
+  }
+
+  // The token must also be the one currently stored for this user. After
+  // rotation (below), logout or a password change, older tokens stop working.
+  const user = await User.findOne({ _id: decoded.id, refreshToken });
+  if (!user) throw new ApiError(401, "Refresh token is no longer valid, please log in again");
+  if (user.isBlocked) throw new ApiError(403, "This account has been blocked");
+
+  // Rotation: every refresh issues a new refresh token and invalidates the old one,
+  // so a stolen refresh token is only useful until the real user refreshes.
+  const newRefreshToken = generateRefreshToken(user._id);
+  await User.updateOne({ _id: user._id }, { refreshToken: newRefreshToken });
+  res.cookie("refreshToken", newRefreshToken, {
+    ...refreshCookieOptions,
+    maxAge: REFRESH_TOKEN_TTL_MS,
   });
+  res.json({ accessToken: generateToken(user._id) });
 });
 
 // logout functionality
 
 const logout = asyncHandler(async (req, res) => {
-  const cookie = req.cookies;
-  if (!cookie?.refreshToken) throw new Error("No Refresh Token in Cookies");
-  const refreshToken = cookie.refreshToken;
-  const user = await User.findOne({ refreshToken });
-  if (!user) {
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: true,
-    });
-    return res.sendStatus(204); // forbidden
+  const refreshToken = req.cookies?.refreshToken;
+  if (refreshToken) {
+    // The filter must be an object. Passing the token string itself (as before)
+    // didn't match this user, so the refresh token was never cleared.
+    await User.updateOne({ refreshToken }, { $unset: { refreshToken: 1 } });
   }
-  // The filter must be an object. Passing the token string itself (as before)
-  // didn't match this user, so the refresh token was never cleared.
-  await User.findOneAndUpdate({ refreshToken }, {
-    refreshToken: "",
-  });
-  res.clearCookie("refreshToken", {
-    httpOnly: true,
-    secure: true,
-  });
-  res.sendStatus(204); // forbidden
+  res.clearCookie("refreshToken", refreshCookieOptions);
+  res.sendStatus(204);
 });
 
 // Update a user
@@ -201,23 +206,19 @@ const updatedUser = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   validateMongoDbId(_id);
 
-  try {
-    const updatedUser = await User.findByIdAndUpdate(
-      _id,
-      {
-        firstname: req?.body?.firstname,
-        lastname: req?.body?.lastname,
-        email: req?.body?.email,
-        mobile: req?.body?.mobile,
-      },
-      {
-        new: true,
-      }
-    );
-    res.json(updatedUser);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const updatedUser = await User.findByIdAndUpdate(
+    _id,
+    {
+      firstname: req?.body?.firstname,
+      lastname: req?.body?.lastname,
+      email: req?.body?.email,
+      mobile: req?.body?.mobile,
+    },
+    {
+      returnDocument: "after",
+    }
+  );
+  res.json(updatedUser);
 });
 
 // save user Address
@@ -226,32 +227,24 @@ const saveAddress = asyncHandler(async (req, res, next) => {
   const { _id } = req.user;
   validateMongoDbId(_id);
 
-  try {
-    const updatedUser = await User.findByIdAndUpdate(
-      _id,
-      {
-        address: req?.body?.address,
-      },
-      {
-        new: true,
-      }
-    );
-    res.json(updatedUser);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const updatedUser = await User.findByIdAndUpdate(
+    _id,
+    {
+      address: req?.body?.address,
+    },
+    {
+      returnDocument: "after",
+    }
+  );
+  res.json(updatedUser);
 });
 
 // Get all users
 
 const getallUser = asyncHandler(async (req, res) => {
-  try {
-    // Sensitive fields are excluded by the schema; wishlist only needs basics here.
-    const getUsers = await User.find().populate("wishlist", "title price");
-    res.json(getUsers);
-  } catch (error) {
-    throw new Error(error);
-  }
+  // Sensitive fields are excluded by the schema; wishlist only needs basics here.
+  const getUsers = await User.find().populate("wishlist", "title price");
+  res.json(getUsers);
 });
 
 // Get a single user
@@ -260,14 +253,11 @@ const getaUser = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
 
-  try {
-    const getaUser = await User.findById(id);
-    res.json({
-      getaUser,
-    });
-  } catch (error) {
-    throw new Error(error);
-  }
+  const getaUser = await User.findById(id);
+  if (!getaUser) throw new ApiError(404, "User not found");
+  res.json({
+    getaUser,
+  });
 });
 
 // Get a single user
@@ -276,56 +266,47 @@ const deleteaUser = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
 
-  try {
-    const deleteaUser = await User.findByIdAndDelete(id);
-    res.json({
-      deleteaUser,
-    });
-  } catch (error) {
-    throw new Error(error);
-  }
+  const deleteaUser = await User.findByIdAndDelete(id);
+  if (!deleteaUser) throw new ApiError(404, "User not found");
+  res.json({
+    deleteaUser,
+  });
 });
 
 const blockUser = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
 
-  try {
-    const blockusr = await User.findByIdAndUpdate(
-      id,
-      {
-        isBlocked: true,
-      },
-      {
-        new: true,
-      }
-    );
-    res.json(blockusr);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const blockusr = await User.findByIdAndUpdate(
+    id,
+    {
+      isBlocked: true,
+    },
+    {
+      returnDocument: "after",
+    }
+  );
+  if (!blockusr) throw new ApiError(404, "User not found");
+  res.json(blockusr);
 });
 
 const unblockUser = asyncHandler(async (req, res) => {
   const { id } = req.params;
   validateMongoDbId(id);
 
-  try {
-    const unblock = await User.findByIdAndUpdate(
-      id,
-      {
-        isBlocked: false,
-      },
-      {
-        new: true,
-      }
-    );
-    res.json({
-      message: "User UnBlocked",
-    });
-  } catch (error) {
-    throw new Error(error);
-  }
+  const unblock = await User.findByIdAndUpdate(
+    id,
+    {
+      isBlocked: false,
+    },
+    {
+      returnDocument: "after",
+    }
+  );
+  if (!unblock) throw new ApiError(404, "User not found");
+  res.json({
+    message: "User UnBlocked",
+  });
 });
 
 const updatePassword = asyncHandler(async (req, res) => {
@@ -410,12 +391,8 @@ const resetPassword = asyncHandler(async (req, res) => {
 
 const getWishlist = asyncHandler(async (req, res) => {
   const { _id } = req.user;
-  try {
-    const findUser = await User.findById(_id).populate("wishlist");
-    res.json(findUser);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const findUser = await User.findById(_id).populate("wishlist");
+  res.json(findUser);
 });
 
 // Checks a requested cart quantity against what is actually in stock.
@@ -470,44 +447,32 @@ const userCart = asyncHandler(async (req, res) => {
 const getUserCart = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   validateMongoDbId(_id);
-  try {
-    const cart = await Cart.find({ userId: _id })
-      .populate("productId")
-      .populate("color");
-    res.json(cart);
-  } catch (error) {
-    throw new Error(error);
-  }
+  const cart = await Cart.find({ userId: _id })
+    .populate("productId")
+    .populate("color");
+  res.json(cart);
 });
 
 const removeProductFromCart = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   const { cartItemId } = req.params;
   validateMongoDbId(_id);
-  try {
-    const deleteProductFromcart = await Cart.deleteOne({
-      userId: _id,
-      _id: cartItemId,
-    });
+  const deleteProductFromcart = await Cart.deleteOne({
+    userId: _id,
+    _id: cartItemId,
+  });
 
-    res.json(deleteProductFromcart);
-  } catch (error) {
-    throw new Error(error);
-  }
+  res.json(deleteProductFromcart);
 });
 
 const emptyCart = asyncHandler(async (req, res) => {
   const { _id } = req.user;
   validateMongoDbId(_id);
-  try {
-    const deleteCart = await Cart.deleteMany({
-      userId: _id,
-    });
+  const deleteCart = await Cart.deleteMany({
+    userId: _id,
+  });
 
-    res.json(deleteCart);
-  } catch (error) {
-    throw new Error(error);
-  }
+  res.json(deleteCart);
 });
 
 const updateProductQuantityFromCart = asyncHandler(async (req, res) => {
@@ -541,46 +506,36 @@ const updateProductQuantityFromCart = asyncHandler(async (req, res) => {
 
 const getMyOrders = asyncHandler(async (req, res) => {
   const { _id } = req.user;
-  try {
-    const orders = await Order.find({ user: _id })
-      .populate("user", ORDER_USER_FIELDS)
-      .populate("orderItems.product")
-      .populate("orderItems.color");
-    res.json({
-      orders,
-    });
-  } catch (error) {
-    throw new Error(error);
-  }
+  const orders = await Order.find({ user: _id })
+    .populate("user", ORDER_USER_FIELDS)
+    .populate("orderItems.product")
+    .populate("orderItems.color");
+  res.json({
+    orders,
+  });
 });
 
 const getAllOrders = asyncHandler(async (req, res) => {
   const { _id } = req.user;
-  try {
-    const orders = await Order.find().populate("user", ORDER_USER_FIELDS);
-    // .populate("orderItems.product")
-    // .populate("orderItems.color");
-    res.json({
-      orders,
-    });
-  } catch (error) {
-    throw new Error(error);
-  }
+  const orders = await Order.find().populate("user", ORDER_USER_FIELDS);
+  // .populate("orderItems.product")
+  // .populate("orderItems.color");
+  res.json({
+    orders,
+  });
 });
 
 const getsingleOrder = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  try {
-    const orders = await Order.findOne({ _id: id })
-      .populate("user", ORDER_USER_FIELDS)
-      .populate("orderItems.product")
-      .populate("orderItems.color");
-    res.json({
-      orders,
-    });
-  } catch (error) {
-    throw new Error(error);
-  }
+  validateMongoDbId(id);
+  const orders = await Order.findOne({ _id: id })
+    .populate("user", ORDER_USER_FIELDS)
+    .populate("orderItems.product")
+    .populate("orderItems.color");
+  if (!orders) throw new ApiError(404, "Order not found");
+  res.json({
+    orders,
+  });
 });
 
 const updateOrder = asyncHandler(async (req, res) => {

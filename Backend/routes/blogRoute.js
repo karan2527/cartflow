@@ -10,7 +10,7 @@ const {
   uploadImages,
 } = require("../controller/blogCtrl");
 const { authMiddleware, isAdmin } = require("../middlewares/authMiddleware");
-const { blogImgResize, uploadPhoto } = require("../middlewares/uploadImage");
+const { processImages, uploadPhoto } = require("../middlewares/uploadImage");
 const router = express.Router();
 
 router.post("/", authMiddleware, isAdmin, createBlog);
@@ -19,7 +19,7 @@ router.put(
   authMiddleware,
   isAdmin,
   uploadPhoto.array("images", 2),
-  blogImgResize,
+  processImages,
   uploadImages
 );
 router.put("/likes", authMiddleware, liketheBlog);

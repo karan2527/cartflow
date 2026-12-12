@@ -17,6 +17,9 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
   let decoded;
   try {
     decoded = jwt.verify(token, process.env.JWT_SECRET);
+    // Only access tokens are accepted here (old tokens without a type, or a
+    // refresh token, are refused).
+    if (decoded.type !== "access") throw new Error("wrong token type");
   } catch (error) {
     res.status(401);
     throw new Error("Not authorized: token is invalid or expired, please log in again");

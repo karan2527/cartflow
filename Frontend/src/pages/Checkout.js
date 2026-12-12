@@ -9,6 +9,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { base_url } from "../utils/axiosConfig";
 import { getUserCart } from "../features/user/userSlice";
+import { getProductImage } from "../utils/productImage";
 
 // Display only: the server adds the same fee and computes the real total.
 const SHIPPING_FEE = 100;
@@ -381,7 +382,7 @@ const Checkout = () => {
                             {item?.quantity}
                           </span>
                           <img
-                            src={item?.productId?.images[0]?.url}
+                            src={getProductImage(item?.productId)}
                             width={100}
                             height={100}
                             alt="product"
