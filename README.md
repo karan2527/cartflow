@@ -371,4 +371,4 @@ All routes are under `/api`.
 
 ## Author
 
-**Kartik Shrimali**: [github.com/Kartik-Shrimali](https://github.com/Kartik-Shrimali)
+**Karan Jain**: [github.com/karan2527](https://github.com/karan2527)
