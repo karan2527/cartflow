@@ -107,6 +107,20 @@ a {
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, transform 0.2s var(--ease);
 }
+/* In the header the toggle is a round icon button, like the other header icons. */
+.header-actions .theme-toggle {
+  padding: 6px;
+  flex-shrink: 0;
+  margin-left: 6px; /* room for the cart's count badge */
+}
+.header-actions .theme-toggle__icon {
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+}
+.header-actions .theme-toggle__label {
+  display: none;
+}
 .theme-toggle:hover {
   border-color: var(--accent);
   transform: translateY(-1px);
@@ -124,16 +138,6 @@ a {
 }
 
 /* ---------- Header ---------- */
-.header-top-strip {
-  background-color: var(--surface);
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
-  color: var(--text-muted);
-}
-.header-top-strip a {
-  color: var(--text);
-  font-weight: 500;
-}
 .header-upper {
   position: sticky;
   top: 0;
@@ -1419,9 +1423,6 @@ h5.total-price {
   }
 }
 @media (max-width: 767.98px) {
-  .header-top-strip .promo {
-    display: none;
-  }
   /* Phone: logo + icons on the first row, search full width below. */
   .header-main {
     flex-wrap: wrap;

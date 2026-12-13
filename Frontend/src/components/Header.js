@@ -9,7 +9,6 @@ import {
   BsGrid,
   BsList,
   BsX,
-  BsTelephone,
   BsReceipt,
 } from "react-icons/bs";
 import { useDispatch, useSelector } from "react-redux";
@@ -119,18 +118,6 @@ const Header = () => {
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
-      <div className="header-top-strip py-2">
-        <div className="container-xxl d-flex align-items-center justify-content-between gap-15">
-          <p className="mb-0 promo">Free shipping on orders over Rs. 100</p>
-          <div className="d-flex align-items-center gap-15 ms-auto">
-            <a href="tel:+918264954234" className="d-inline-flex align-items-center gap-10">
-              <BsTelephone aria-hidden="true" />
-              <span>+91 8264954234</span>
-            </a>
-            <ThemeToggle />
-          </div>
-        </div>
-      </div>
       <header className={`header-upper py-3 ${scrolled ? "is-scrolled" : ""}`}>
         <div className="container-xxl">
           <div className="header-main d-flex align-items-center gap-15">
@@ -242,6 +229,7 @@ const Header = () => {
                   Rs. {!cartCount ? 0 : total || 0}
                 </span>
               </Link>
+              <ThemeToggle />
               <button
                 type="button"
                 className="nav-burger"

@@ -503,7 +503,6 @@ body {
   border-color: var(--border);
   box-shadow: var(--shadow-sm);
 }
-[data-theme="light"] .header-top-strip,
 [data-theme="light"] .header-bottom {
   background-color: rgba(255, 255, 255, 0.9);
 }
