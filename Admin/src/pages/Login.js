@@ -5,6 +5,7 @@ import * as yup from "yup";
 import { useFormik } from "formik";
 import { useDispatch, useSelector } from "react-redux";
 import { login } from "../features/auth/authSlice";
+import ThemeToggle from "../components/ThemeToggle";
 
 let schema = yup.object().shape({
   email: yup
@@ -33,15 +34,13 @@ const Login = () => {
 
   const { isError, message } = authState.auth;
   return (
-    <div className="py-5" style={{ background: "#ffd333", minHeight: "100vh" }}>
-      <br />
-      <br />
-      <br />
-      <br />
-      <br />
-      <div className="my-5 w-25 bg-white rounded-3 mx-auto p-4">
-        <h3 className="text-center title">Login</h3>
-        <p className="text-center">Login to your account to continue.</p>
+    <div className="admin-login">
+      <ThemeToggle />
+      <div className="admin-login__card">
+        <h1 className="admin-login__brand">
+          Cart<span>Flow</span>
+        </h1>
+        <p className="text-center desc mb-2">Admin panel · log in to continue</p>
         <div className="error text-center">
           {isError && typeof message === "string" ? message : ""}
         </div>
@@ -71,12 +70,8 @@ const Login = () => {
             {formik.touched.password && formik.errors.password}
           </div>
           <div className="mb-3 text-end"></div>
-          <button
-            className="border-0 px-3 py-2 text-white fw-bold w-100 text-center text-decoration-none fs-5"
-            style={{ background: "#ffd333" }}
-            type="submit"
-          >
-            Login
+          <button className="btn-solid" type="submit">
+            Log in
           </button>
         </form>
       </div>

@@ -1,0 +1,523 @@
+/*
+ * CartFlow admin theme. Same black/white/grey tokens as the storefront
+ * (Frontend/src/styles/theme.css), copied here so the two apps stay
+ * independent. Ant Design components get the same colours through
+ * ConfigProvider (context/ThemeContext.js); this file covers Bootstrap,
+ * the editor, selects, dropzone, toasts and the layout chrome.
+ * The admin is deliberately static: no animations or transitions.
+ */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --surface-2: #1a1a1a;
+  --surface-3: #242424;
+  --sider: #111111;
+  --border: #2e2e2e;
+  --border-strong: #454545;
+  --text: #ededed;
+  --text-muted: #a1a1aa;
+  --heading: #ffffff;
+  --accent: #fafafa;
+  --accent-hover: #e4e4e7;
+  --on-accent: #0a0a0a;
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.12);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --warning: #facc15;
+  --warning-soft: rgba(250, 204, 21, 0.12);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --focus: #ffffff;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f4f5;
+  --surface: #ffffff;
+  --surface-2: #f7f7f8;
+  --surface-3: #ececee;
+  --sider: #ffffff;
+  --border: #d4d4d8;
+  --border-strong: #a1a1aa;
+  --text: #0a0a0a;
+  --text-muted: #52525b;
+  --heading: #000000;
+  --accent: #0a0a0a;
+  --accent-hover: #27272a;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(0, 0, 0, 0.06);
+  --success: #15803d;
+  --success-soft: rgba(21, 128, 61, 0.1);
+  --danger: #b91c1c;
+  --danger-soft: rgba(185, 28, 28, 0.08);
+  --warning: #92400e;
+  --warning-soft: rgba(217, 119, 6, 0.12);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --focus: #0a0a0a;
+}
+:root {
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+/* ---------- No motion in the admin ---------- */
+*,
+*::before,
+*::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* ---------- Base ---------- */
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, h5, h6 {
+  color: var(--heading);
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+a {
+  color: var(--text);
+}
+a:hover {
+  color: var(--heading);
+}
+:focus-visible {
+  outline: 2px solid var(--focus) !important;
+  outline-offset: 2px;
+}
+
+/* ---------- Bootstrap bridged to the tokens ---------- */
+.bg-white,
+.bg-light {
+  background-color: var(--surface) !important;
+  color: var(--text);
+}
+.text-dark {
+  color: var(--text) !important;
+}
+.text-muted,
+.text-secondary {
+  color: var(--text-muted) !important;
+}
+.text-success {
+  color: var(--success) !important;
+}
+.text-danger {
+  color: var(--danger) !important;
+}
+.border,
+.border-1,
+.border-top,
+.border-bottom {
+  border-color: var(--border) !important;
+}
+hr {
+  color: var(--border);
+  background-color: var(--border);
+  opacity: 1;
+}
+.form-control,
+.form-select {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+.form-control::placeholder {
+  color: var(--text-muted);
+}
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--surface);
+  color: var(--text);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.form-floating > label {
+  color: var(--text-muted);
+}
+.form-floating > .form-control:focus ~ label,
+.form-floating > .form-control:not(:placeholder-shown) ~ label {
+  color: var(--text-muted);
+}
+[data-theme="dark"] .form-select {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23a1a1aa' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+}
+.btn-success,
+.btn-primary {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-color: var(--accent) !important;
+  border-radius: 999px;
+  padding: 8px 22px;
+  font-weight: 600;
+}
+.btn-success:hover,
+.btn-primary:hover {
+  background: var(--accent-hover) !important;
+}
+.btn-close {
+  filter: var(--btn-close-filter, none);
+}
+[data-theme="dark"] .btn-close {
+  filter: invert(1);
+}
+.dropdown-menu,
+.modal-content {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.dropdown-item {
+  color: var(--text);
+}
+.dropdown-item:hover {
+  background-color: var(--surface-3);
+  color: var(--heading);
+}
+
+/* Status badges: neutral, with soft semantic tints (same as the storefront). */
+.badge {
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.badge.bg-primary,
+.badge.bg-secondary,
+.badge.bg-info {
+  background-color: var(--surface-3) !important;
+  color: var(--text) !important;
+  border-color: var(--border-strong);
+}
+.badge.bg-success {
+  background-color: var(--success-soft) !important;
+  color: var(--success) !important;
+  border-color: var(--success);
+}
+.badge.bg-danger {
+  background-color: var(--danger-soft) !important;
+  color: var(--danger) !important;
+  border-color: var(--danger);
+}
+.badge.bg-warning {
+  background-color: var(--warning-soft) !important;
+  color: var(--warning) !important;
+  border-color: var(--warning);
+}
+
+/* ---------- Layout chrome ---------- */
+.ant-layout-sider {
+  border-right: 1px solid var(--border);
+}
+.admin-brand {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--heading);
+}
+.admin-brand .lg-logo {
+  color: var(--heading);
+}
+.admin-brand .lg-logo span {
+  color: var(--text-muted);
+}
+.admin-brand .sm-logo {
+  display: none;
+}
+.ant-layout-sider-collapsed .admin-brand .sm-logo {
+  display: inline;
+  color: var(--heading);
+}
+.ant-layout-sider-collapsed .admin-brand .lg-logo {
+  display: none;
+}
+.ant-menu-title-content {
+  font-size: 15px;
+}
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 24px 0 8px !important;
+  border-bottom: 1px solid var(--border);
+  line-height: normal;
+}
+.trigger {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 0 16px;
+  font-size: 18px;
+  height: 64px;
+  cursor: pointer;
+}
+.admin-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin-user .avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.admin-user h5 {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.admin-user p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  border-color: var(--accent);
+}
+.theme-toggle__icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+}
+.admin-content {
+  margin: 24px 16px;
+  padding: 24px;
+  min-height: 280px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface) !important;
+}
+
+/* ---------- Cards / panels ---------- */
+.stat-card,
+.panel {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+}
+.ant-table-wrapper {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+.ant-table-wrapper .ant-table {
+  min-width: 640px;
+}
+.ant-table-wrapper .ant-table-thead > tr > th {
+  font-weight: 600;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ---------- Editor, selects, dropzone, widgets ---------- */
+.quill,
+.ql-toolbar.ql-snow,
+.ql-container.ql-snow {
+  background-color: var(--surface-2) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text);
+}
+.ql-toolbar.ql-snow {
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+.ql-container.ql-snow {
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  min-height: 160px;
+}
+.ql-editor.ql-blank::before {
+  color: var(--text-muted);
+}
+[data-theme="dark"] .ql-snow .ql-stroke {
+  stroke: #d4d4d8;
+}
+[data-theme="dark"] .ql-snow .ql-fill {
+  fill: #d4d4d8;
+}
+[data-theme="dark"] .ql-snow .ql-picker,
+[data-theme="dark"] .ql-snow .ql-picker-options {
+  color: #d4d4d8;
+  background-color: var(--surface-2);
+}
+/* react-multi-select-component */
+.rmsc {
+  --rmsc-main: var(--accent);
+  --rmsc-hover: var(--surface-3);
+  --rmsc-selected: var(--surface-3);
+  --rmsc-border: var(--border-strong);
+  --rmsc-gray: var(--text-muted);
+  --rmsc-bg: var(--surface-2);
+  --rmsc-radius: 8px;
+  color: var(--text);
+}
+/* react-widgets (Multiselect / DropdownList) */
+.rw-widget-input,
+.rw-widget-picker,
+.rw-popup,
+.rw-multiselect-taglist,
+.rw-list-option {
+  background-color: var(--surface-2) !important;
+  color: var(--text) !important;
+  border-color: var(--border-strong) !important;
+}
+.rw-multiselect-tag {
+  background-color: var(--surface-3) !important;
+  color: var(--text) !important;
+  border-color: var(--border-strong) !important;
+}
+.rw-list-option:hover,
+.rw-list-option.rw-state-focus {
+  background-color: var(--surface-3) !important;
+}
+.rw-placeholder,
+.rw-input::placeholder {
+  color: var(--text-muted) !important;
+}
+/* Image dropzone box (Add product / Add blog) */
+.bg-white.border-1.p-5.text-center {
+  border: 1px dashed var(--border-strong) !important;
+  border-radius: var(--radius);
+  background-color: var(--surface-2) !important;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+/* ---------- Toasts ---------- */
+.Toastify__toast {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font);
+}
+.Toastify__close-button {
+  color: var(--text);
+}
+
+/* ---------- Login ---------- */
+.admin-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+}
+.admin-login__card {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px 28px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.admin-login__brand {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--heading);
+  text-align: center;
+  margin-bottom: 4px;
+}
+.admin-login__brand span {
+  color: var(--text-muted);
+}
+.btn-solid {
+  width: 100%;
+  margin-top: 20px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 16px;
+}
+.btn-solid:hover {
+  background: var(--accent-hover);
+}
+.admin-login .theme-toggle {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 767.98px) {
+  .admin-content {
+    margin: 12px 8px;
+    padding: 16px;
+  }
+  .admin-user .admin-user__text,
+  .theme-toggle__label {
+    display: none;
+  }
+  .theme-toggle {
+    padding: 6px;
+  }
+  .dashboard-row {
+    flex-direction: column;
+  }
+  .dashboard-row > * {
+    width: 100% !important;
+  }
+}
+
+/* A sub-menu whose child page is open: keep its heading readable (antd paints
+   it in the "selected" text colour, which is meant for a filled background). */
+.ant-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
+  color: var(--heading) !important;
+  font-weight: 600;
+}
+
+/* Table actions: edit is neutral, only delete keeps the (muted) red. */
+.ant-table-cell a.text-success,
+.ant-table-cell a.text-danger {
+  color: var(--text) !important;
+}

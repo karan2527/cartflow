@@ -1,125 +1,374 @@
-# cartflow
-1. MERN Stack
-For the ecommerce website, we have adopted the MERN stack, which comprises MongoDB, Express.js, React.js, and Node.js. This technology stack allows us to build a dynamic and user-friendly web application that leverages the power of both front-end and back-end technologies. Let's dive into the details of each component:
-1	Technology Stack:
-- MongoDB: We use MongoDB, a NoSQL database, to store product information, user data, and order details. Its flexible schema and scalability make it ideal for handling various types of data.
+# CartFlow
 
-- Express.js: To build the server-side application and handle API requests, we utilize Express.js, a minimalist web application framework for Node.js. Express.js allows us to define routes, middleware, and interact with the database efficiently.
+A full-stack MERN e-commerce platform: a customer storefront, an admin panel, and a REST API, built as three separate apps.
 
-- React.js: For the front-end development, React.js is our library of choice. It enables us to create reusable UI components and efficiently manage the view layer of the application. React's virtual DOM helps in rendering updates efficiently, leading to a smooth user experience.
+![Node](https://img.shields.io/badge/Node.js-20.19%2B-339933?logo=node.js&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
+![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?logo=razorpay&logoColor=white)
 
-- Node.js: Node.js serves as the server-side runtime environment, running JavaScript code outside the browser. It enables us to handle server logic, execute scripts, and interact with databases on the server-side.Safety Requirements
-<Specify those requirements that are concerned with possible loss, damage, or harm that could result from the use of the product. Define any safeguards or actions that must be taken, as well as actions that must be prevented. Refer to any external policies or regulations that state safety issues that affect the product’s design or use. Define any safety certifications that must be satisfied.>
-2	Back-end Development (Node.js and Express.js):
- We set up a Node.js server using Express.js to handle incoming HTTP requests and responses. Express.js acts as the middleware to handle requests before routing them to the appropriate API endpoints. We implement RESTful APIs for user authentication, product management, shopping cart, and order processing. These APIs allow seamless communication between the front-end and back-end, enabling a responsive user experience.
-3	Front-end Development (React.js):
-Using Create React App or similar tools, we create a well-structured React.js project. This ensures a scalable and maintainable front-end codebase. We design and develop a user-friendly and responsive user interface for the ecommerce website. By creating reusable React components, we improve code reusability and modularity. React Router helps us manage client-side routing and navigation within the application..>
-4	User Authentication (Passport.js or JWT):
-For user authentication, we integrate either Passport.js for session-based authentication or JSON Web Tokens (JWT) for stateless authentication. User registration and login forms are implemented with validation and error handling. We use authentication middleware to protect routes that require user authentication, ensuring secure access to certain parts of the website.
+<p align="center">
+  <img src="docs/images/store-home-dark.jpg" alt="CartFlow storefront, dark theme" width="49%">
+  <img src="docs/images/admin-dashboard-dark.jpg" alt="CartFlow admin dashboard, dark theme" width="49%">
+</p>
 
-5	Product Management and Database (MongoDB):
-We design the MongoDB schema to store product information, including name, description, price, images, and inventory status. CRUD operations (Create, Read, Update, Delete) are implemented in the Express.js APIs to manage products. Admin users have the privilege to add, edit, and remove products from the database, maintaining seamless product management.
+---
 
-6	Shopping Cart and Checkout:
-The shopping cart functionality allows users to add products, update quantities, and remove items. The checkout process includes an order summary, shipping information, and secure payment integration with a third-party payment gateway like Stripe or PayPal. This facilitates a smooth and secure checkout experience for users.
+## Contents
 
-7	Third-party Integrations:
-We integrate third-party APIs, such as payment gateways, shipping providers, and geolocation services, to enhance the user experience. These integrations offer users multiple payment options, real-time shipping information, and location-based services.
+- [Overview](#overview)
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Project structure](#project-structure)
+- [Run locally](#run-locally)
+- [Environment variables](#environment-variables)
+- [API overview](#api-overview)
+- [Deployment notes](#deployment-notes)
+- [Screenshots](#screenshots)
+- [Roadmap](#roadmap)
+- [Author](#author)
 
-8	State Management (Redux or Context API):
-To manage application-level data efficiently, we implement state management using either Redux or React's Context API. Centralizing shopping cart, user authentication, and other relevant data ensures a consistent and synchronized user experience across the application.
+---
 
-9	Front-end Testing (Jest and React Testing Library):
-We write comprehensive unit tests and integration tests for React components using Jest and React Testing Library. This testing approach ensures code reliability and maintainability, covering user interactions, API calls, and state changes to validate various scenarios.
+## Overview
 
-2.	Functional and Non-Functional Requirements
-2.1	Functional Requirements:
-1. User Registration and Authentication:
-   - Users should be able to register on the website with a unique username and password.
-   - Registered users should be able to log in and access their personalized accounts.
+- **Storefront** (`Frontend/`): customers browse, search, filter, add to cart or wishlist, apply coupons, pay with Razorpay and track their orders.
+- **Admin panel** (`Admin/`): admins manage products, categories, brands, colours, coupons, blogs, orders, enquiries and users, with a sales dashboard.
+- **Backend API** (`Backend/`): Express + MongoDB REST API that owns all business rules: prices, stock, totals, payments and permissions.
+- **One rule throughout:** the server never trusts the browser. Prices, totals, stock and payment status are always worked out on the backend.
 
-2. Product Catalog:
-   - The website should display a comprehensive catalog of products with details such as name, description, price, and images.
-   - Products should be categorized and easily searchable to facilitate user navigation.
+---
 
-3. Shopping Cart and Checkout:
-   - Users should be able to add products to their shopping cart and review cart contents before proceeding to checkout.
-   - During the checkout process, users should provide shipping and billing information and choose a payment method.
+## Features
 
-4. Order Management:
-   - The website should allow users to view their order history and track the status of current orders.
-   - Admin users should have the ability to manage and process orders, update their status, and generate invoices.
+**Customers**
+- Register, log in, reset password by email, manage profile
+- Product listing with search, category/brand/price filters, sorting and pagination
+- Product page with image zoom, colour choice, stock status and ratings
+- Cart (add, update quantity, remove) and wishlist
+- Coupons, checkout with Razorpay, order confirmation email
+- Order history, order details, cancel an order before it ships
+- Reviews only from customers who actually bought the product
+- Blogs and contact form
+- Dark (default) and light theme, responsive on phone, tablet and desktop
 
-5. Payment Gateway Integration:
-   - The website should integrate with a secure payment gateway to process online transactions.
-   - Users should have multiple payment options, such as credit/debit cards, PayPal, or other relevant payment methods.
+**Admins**
+- Dashboard with income and sales charts and recent orders
+- Products with rich-text description, colours and image upload (Cloudinary)
+- Categories, brands, colours, blog categories, coupons
+- Orders: view details, update status, track refunds
+- Customers: block/unblock, promote to admin
+- Enquiries from the contact form
+- Dark/light theme, no animations (built for speed)
 
-6. Customer Reviews and Ratings:
-   - Users should be able to leave reviews and ratings for products they have purchased.
-   - Average product ratings should be displayed to assist other users in making purchase decisions.
+**Security and reliability**
+- Prices, totals, stock and payment status calculated on the server, never taken from the browser
+- Razorpay signature check on payment, plus a signed webhook as a backup
+- Order fulfilment runs once only, inside a MongoDB transaction (no double stock cut on duplicate callbacks)
+- If an item sells out during payment, the order is flagged for a full refund instead of being lost
+- Short-lived JWT access tokens plus rotating refresh tokens in an httpOnly cookie
+- Rate limiting (stricter on login/register/reset), Helmet headers, CORS allow-list
+- Field allow-lists against mass assignment, and a NoSQL-injection guard on input
+- Rich text sanitised on the server, uploaded images verified as real images
+- Central error handler with consistent JSON errors
 
-7. Product Recommendations:
-   - The website should provide personalized product recommendations based on user browsing and purchase history.
-   - Recommended products should appear on the homepage or product pages.
+---
 
-8. Wishlist and Favorites:
-   - Users should have the option to add products to their wishlist or favorites list for future reference.
-   - Wishlist items should be easily managed and shareable.
+## Tech stack
 
-9. Inventory Management:
-   - The website should track product inventory and display availability to users.
-   - Users should be notified when a product is out of stock or low in quantity.
+| Layer | Technologies |
+| --- | --- |
+| Storefront | React 18, Redux Toolkit, React Router 6, Bootstrap 5, Formik + Yup, Axios, React Toastify |
+| Admin | React 18, Ant Design 5, @ant-design/plots, Redux Toolkit, React Quill, React Dropzone |
+| Backend | Node.js, Express 4, Mongoose, JWT, bcrypt, Multer + Sharp, Nodemailer |
+| Database | MongoDB Atlas (or any replica set, for transactions) |
+| Services | Razorpay (payments), Cloudinary (images), Gmail SMTP (emails) |
 
-10. Order Confirmation and Email Notifications:
-    - Users should receive an order confirmation email after completing a purchase.
-    - Email notifications should be sent for order updates, such as shipping and delivery status..
-2.2	Non-Functional Requirements
-1. Performance:
-   - The website should load quickly, with minimal page load times, to enhance user experience.
-   - It should be able to handle a large number of concurrent users without significant performance degradation.
+---
 
-2. Security:
-   - User data, including personal information and payment details, should be encrypted and stored securely.
-   - The website should be protected against common security threats, such as SQL injection and cross-site scripting (XSS) attacks.
+## Architecture
 
-3. Scalability:
-   - The system should be designed to accommodate future growth and increased traffic.
-   - It should be scalable to handle a larger product catalog and user base without compromising performance.
+> On GitHub you can **zoom and drag** this diagram using the controls in its corner.
 
-4. Accessibility:
-   - The website should be accessible to users with disabilities, following WCAG (Web Content Accessibility Guidelines) standards.
-   - It should support screen readers, keyboard navigation, and other accessibility features.
+```mermaid
+flowchart LR
+    subgraph Clients["Clients (browser)"]
+        SF["Storefront<br/>React + Redux<br/>:3000"]
+        AD["Admin panel<br/>React + Ant Design<br/>:3001"]
+    end
 
+    subgraph API["Backend API (Express, :5000)"]
+        direction TB
+        MW["Middleware<br/>Helmet, CORS, rate limit,<br/>NoSQL-injection guard"]
+        AUTH["Auth middleware<br/>JWT + isAdmin"]
+        RT["Routes<br/>/api/user, /product, /blog,<br/>/coupon, /upload, ..."]
+        CT["Controllers"]
+        SV["Services<br/>order, coupon, email"]
+        MO["Mongoose models"]
+        EH["Central error handler"]
+        MW --> AUTH --> RT --> CT --> SV --> MO
+        CT -. errors .-> EH
+    end
 
-5. Reliability and Availability:
-   - The website should have high uptime and be available to users at all times, with minimal downtime for maintenance.
+    DB[("MongoDB")]
+    RZ["Razorpay<br/>payments"]
+    CL["Cloudinary<br/>images"]
+    ML["Gmail SMTP<br/>emails"]
 
-6. User-Friendly Interface:
-   - The website's user interface should be intuitive and easy to navigate, ensuring a positive user experience.
+    SF -- "REST + JWT" --> MW
+    AD -- "REST + JWT (admin)" --> MW
+    MO --> DB
+    SV --> RZ
+    CT --> CL
+    SV --> ML
+    RZ -- "webhook /api/payment/webhook" --> API
+```
 
-7. Compliance:
-   - The website should adhere to relevant industry standards, data protection regulations (e.g., GDPR), and legal requirements.
+**Checkout flow**
 
-8. Backup and Recovery:
-   - Regular data backups should be performed to prevent data loss in case of system failures.
-   - A robust data recovery mechanism should be in place to restore the website in the event of any unforeseen issues.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant S as Storefront
+    participant B as Backend API
+    participant R as Razorpay
+    participant D as MongoDB
 
-9. Performance Monitoring and Analytics:
-    - The website should have performance monitoring tools to track user behavior, identify bottlenecks, and gather insights for continuous improvement.
+    C->>S: Click "Place order"
+    S->>B: POST /api/user/order/checkout
+    B->>D: Load cart, real prices, stock, coupon
+    B->>D: Save pending order
+    B->>R: Create Razorpay order for the server-side total
+    R-->>B: razorpay order id
+    B-->>S: order id + amount
+    S->>R: Open Razorpay popup
+    C->>R: Pay
+    R-->>S: payment id + signature
+    S->>B: POST /api/user/order/paymentVerification
+    B->>B: Verify HMAC signature
+    B->>D: Fulfil once in a transaction (mark paid, reduce stock, clear cart)
+    B-->>S: Order confirmed
+    B--)C: Confirmation email
+    R--)B: Webhook /api/payment/webhook (same fulfil, runs once)
+```
 
-These requirements serve as a foundation for the development of the ecommerce website, ensuring it meets the needs of users while adhering to essential performance, security, and usability standards.
+---
 
+## Project structure
 
+```
+cartflow/
+|-- Backend/            Express REST API
+|   |-- config/         DB connection, JWT helpers
+|   |-- controller/     Request handlers
+|   |-- middlewares/    Auth, errors, security, uploads
+|   |-- models/         Mongoose schemas
+|   |-- routes/         API routes
+|   |-- services/       Order, coupon and email logic
+|   |-- utils/          Shared helpers (errors, queries, sanitising)
+|   `-- index.js        App entry point
+|-- docs/images/        README screenshots
+|-- Frontend/           Customer storefront (React)
+|   `-- src/            components, pages, features (Redux slices), utils
+|-- Admin/              Admin panel (React + Ant Design)
+|   `-- src/            components, pages, features, context, styles
+`-- README.md
+```
 
+---
 
+## Run locally
 
+### 1. Prerequisites
 
+- **Node.js 20.19 or newer** and npm (required by Mongoose 9)
+- **MongoDB Atlas** (the free tier works). Checkout uses transactions, which need a replica set; a plain local `mongod` will not complete payments.
+- **Razorpay test keys** for checkout
+- Optional: a Cloudinary account (product images) and a Gmail app password (emails)
 
+### 2. Clone
 
+```bash
+git clone https://github.com/karan2527/cartflow.git
+cd cartflow
+```
 
+### 3. Install dependencies (once per app)
 
+Each app has its own `package.json`, so install them separately:
 
+```bash
+cd Backend
+npm install
+cd ..
+```
 
+```bash
+cd Frontend
+npm install
+cd ..
+```
 
+```bash
+cd Admin
+npm install
+cd ..
+```
 
+### 4. Add environment files
 
+- **Backend:** copy `Backend/.env.example` to `Backend/.env` and fill in your values (see [Environment variables](#environment-variables)).
+- **Frontend** and **Admin:** copy `.env.example` to `.env` in each folder. It sets `REACT_APP_API_URL=http://localhost:5000/api/`, and in Admin also `PORT=3001`.
+
+### 5. Start the three apps
+
+Use **three terminals**, one per app.
+
+**Terminal 1: Backend** (http://localhost:5000)
+
+```bash
+cd Backend
+npm start
+```
+
+For auto-restart while coding, use `npm run server` (nodemon).
+
+**Terminal 2: Storefront** (http://localhost:3000)
+
+```bash
+cd Frontend
+npm start
+```
+
+**Terminal 3: Admin panel** (http://localhost:3001)
+
+```bash
+cd Admin
+npm start
+```
+
+Admin runs on **3001** because of `PORT=3001` in `Admin/.env`. Without that line, the app sees 3000 is taken and asks *"Would you like to run the app on another port instead?"*; press **Y**.
+
+> The backend only accepts requests from `http://localhost:3000` and `http://localhost:3001` by default. If you use other ports, add them to `CORS_ORIGINS` in `Backend/.env`.
+
+### 6. Create your first admin
+
+1. Register a normal account on the storefront.
+2. In MongoDB (Compass or `mongosh`), set that user's `role` to `"admin"`:
+
+```js
+db.users.updateOne({ email: "you@example.com" }, { $set: { role: "admin" } })
+```
+
+3. Log in to the admin panel with that account. From then on you can promote other users from **Customers** in the admin panel.
+
+There is deliberately no public "make me admin" endpoint: the first admin is set by someone who already has database access.
+
+### 7. Test the payment webhook locally (optional)
+
+Razorpay cannot reach `localhost`, so expose the backend with a tunnel such as ngrok:
+
+```bash
+ngrok http 5000
+```
+
+Then in Razorpay Dashboard > Webhooks add `https://<your-ngrok-id>.ngrok-free.app/api/payment/webhook`, pick the payment events, and put the same secret in `RAZORPAY_WEBHOOK_SECRET`. Without a webhook, checkout still works through the browser verification step.
+
+### Quick reference
+
+| App | Folder | Install | Start | URL |
+| --- | --- | --- | --- | --- |
+| Backend | `Backend/` | `npm install` | `npm start` | http://localhost:5000 |
+| Storefront | `Frontend/` | `npm install` | `npm start` | http://localhost:3000 |
+| Admin | `Admin/` | `npm install` | `npm start` | http://localhost:3001 |
+
+Production build for either React app: `npm run build` (output in `build/`).
+
+---
+
+## Environment variables
+
+**Backend (`Backend/.env`).** The full list with comments is in `Backend/.env.example`.
+
+| Key | Required | Purpose |
+| --- | --- | --- |
+| `MONGODB_URL` | Yes | MongoDB Atlas connection string |
+| `JWT_SECRET` | Yes | Signs access tokens (long random string) |
+| `REFRESH_TOKEN_SECRET` | Yes | Signs refresh tokens (a **different** long random string) |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Yes, for checkout | Razorpay keys (test keys locally) |
+| `PORT` | No | API port, default 5000 |
+| `NODE_ENV` | No | `development` locally, `production` when deployed |
+| `RAZORPAY_WEBHOOK_SECRET` | No | Secret for the Razorpay webhook |
+| `CLOUD_NAME`, `API_KEY`, `SECRET_KEY` | For image upload | Cloudinary credentials |
+| `MAIL_ID`, `MP` | For emails | Gmail address and app password |
+| `CLIENT_URL` | For emails | Storefront URL, used in password-reset links |
+| `CORS_ORIGINS` | No | Allowed browser origins, default `http://localhost:3000,http://localhost:3001` |
+| `TRUST_PROXY` | No | `1` behind a proxy or load balancer |
+| `AUTH_RATE_LIMIT`, `API_RATE_LIMIT` | No | Requests per 15 minutes per IP |
+
+**Frontend / Admin (`.env`)**
+
+| Key | App | Purpose |
+| --- | --- | --- |
+| `REACT_APP_API_URL` | Both | Backend base URL, e.g. `http://localhost:5000/api/` |
+| `PORT` | Admin | Dev server port, `3001` |
+
+> Never commit `.env` files. They are already in `.gitignore`.
+
+---
+
+## API overview
+
+All routes are under `/api`.
+
+| Route | What it handles | Access |
+| --- | --- | --- |
+| `/api/user` | Register, login, refresh, logout, profile, cart, wishlist, checkout, my orders; admin user and order management | Public / user / admin |
+| `/api/product` | List (search, filter, sort, paginate), details, ratings; create/update/delete | Public read, admin write, user rating |
+| `/api/category`, `/api/brand`, `/api/color` | Catalogue lookups | Public read, admin write |
+| `/api/blog`, `/api/blogcategory` | Blogs and blog categories | Public read, admin write |
+| `/api/coupon` | Coupon management (applied at checkout through `/api/user`) | Admin |
+| `/api/enquiry` | Contact form | Public create, admin manage |
+| `/api/upload` | Image upload and delete (Cloudinary) | Admin |
+| `/api/payment/webhook` | Razorpay webhook | Razorpay signature |
+| `/health` | Health check for hosting platforms | Public |
+
+---
+
+## Deployment notes
+
+- Set `NODE_ENV=production`. Refresh cookies then become `Secure` and `SameSite=None` (needs HTTPS), and error stack traces are hidden.
+- Set `CORS_ORIGINS` to your real storefront and admin URLs, and `CLIENT_URL` to the storefront URL.
+- Set `TRUST_PROXY=1` on hosts behind a proxy (Render, Railway, Heroku and similar) so rate limiting sees real client IPs.
+- Use Razorpay **live** keys and add the webhook URL `https://<api-domain>/api/payment/webhook`.
+- Build each React app with `npm run build` and serve the `build/` folder (Netlify, Vercel or any static host) with `REACT_APP_API_URL` pointing at the deployed API.
+
+---
+
+## Screenshots
+
+| Storefront (dark) | Storefront (light) |
+| --- | --- |
+| ![Storefront home, dark](docs/images/store-home-dark.jpg) | ![Product listing, light](docs/images/store-products-light.jpg) |
+
+| Admin dashboard (dark) | Admin products (light) |
+| --- | --- |
+| ![Admin dashboard, dark](docs/images/admin-dashboard-dark.jpg) | ![Admin products, light](docs/images/admin-products-light.jpg) |
+
+---
+
+## Roadmap
+
+- Automated tests in the repo with CI (GitHub Actions)
+- Schema validation for request bodies (Joi or Zod)
+- Refunds: orders flagged "Refund Pending" are refunded manually in Razorpay today; automate through the Razorpay refunds API
+- Move both React apps from Create React App to Vite
+
+---
+
+## Author
+
+**Kartik Shrimali**: [github.com/Kartik-Shrimali](https://github.com/Kartik-Shrimali)

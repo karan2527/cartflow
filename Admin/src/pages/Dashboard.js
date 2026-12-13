@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { BsArrowDownRight, BsArrowUpRight } from "react-icons/bs";
 import { Column } from "@ant-design/plots";
 import { Table } from "antd";
+import { useTheme } from "../context/ThemeContext";
 import { useDispatch, useSelector } from "react-redux";
 import {
   getMonthlyData,
@@ -101,17 +101,24 @@ const Dashboard = () => {
     setOrderData(data1);
   }, [monthlyDataState, yearlyDataState]);
 
+  // Charts follow the admin theme: grey bars, theme-aware axes, no animation.
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  const chartLook = {
+    theme: isDark ? "dark" : "default",
+    animation: false,
+    color: isDark ? "#d4d4d8" : "#3f3f46",
+    columnStyle: { radius: [6, 6, 0, 0] },
+  };
   const config = {
     data: dataMonthly,
     xField: "type",
     yField: "income",
-    color: ({ type }) => {
-      return "#ffd333";
-    },
+    ...chartLook,
     label: {
       position: "middle",
       style: {
-        fill: "#FFFFFF",
+        fill: isDark ? "#0a0a0a" : "#ffffff",
         opacity: 1,
       },
     },
@@ -135,13 +142,11 @@ const Dashboard = () => {
     data: dataMonthlySales,
     xField: "type",
     yField: "income",
-    color: ({ type }) => {
-      return "#ffd333";
-    },
+    ...chartLook,
     label: {
       position: "middle",
       style: {
-        fill: "#FFFFFF",
+        fill: isDark ? "#0a0a0a" : "#ffffff",
         opacity: 1,
       },
     },
@@ -164,8 +169,8 @@ const Dashboard = () => {
   return (
     <div>
       <h3 className="mb-4 title">Dashboard</h3>
-      <div className="d-flex justify-content-between align-items-center gap-3">
-        <div className="d-flex p-3 justify-content-between align-items-end flex-grow-1 bg-white p-3 roudned-3">
+      <div className="dashboard-row d-flex justify-content-between align-items-center gap-3">
+        <div className="stat-card d-flex justify-content-between align-items-end flex-grow-1">
           <div>
             <p className="desc">Total Income</p>
             <h4 className="mb-0 sub-title">
@@ -176,7 +181,7 @@ const Dashboard = () => {
             <p className="mb-0  desc">Income in Last Year from Today</p>
           </div>
         </div>
-        <div className="d-flex p-3 justify-content-between align-items-end flex-grow-1 bg-white p-3 roudned-3">
+        <div className="stat-card d-flex justify-content-between align-items-end flex-grow-1">
           <div>
             <p className="desc">Total Sales</p>
             <h4 className="mb-0 sub-title">
@@ -188,22 +193,22 @@ const Dashboard = () => {
           </div>
         </div>
       </div>
-      <div className="d-flex justify-content-between align-items gap-3">
-        <div className="mt-4 flex-grow-1 w-50">
-          <h3 className="mb-5 title">Income in Last Year from Today</h3>
+      <div className="dashboard-row d-flex justify-content-between gap-3">
+        <div className="mt-4 flex-grow-1 w-50 panel">
+          <h3 className="mb-4 title">Income in Last Year from Today</h3>
           <div>
             <Column {...config} />
           </div>
         </div>
-        <div className="mt-4 flex-grow-1 ">
-          <h3 className="mb-5 title">Sales in Last Year from Today </h3>
+        <div className="mt-4 flex-grow-1 w-50 panel">
+          <h3 className="mb-4 title">Sales in Last Year from Today</h3>
           <div>
             <Column {...config2} />
           </div>
         </div>
       </div>
       <div className="mt-4">
-        <h3 className="mb-5 title">Recent Orders</h3>
+        <h3 className="mb-4 title">Recent Orders</h3>
         <div>
           <Table columns={columns} dataSource={orderData} />
         </div>

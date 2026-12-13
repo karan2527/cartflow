@@ -11,36 +11,55 @@ import {
 import { RiCouponLine } from "react-icons/ri";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { Link } from "react-router-dom";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { ImBlog } from "react-icons/im";
-import { IoIosNotifications } from "react-icons/io";
 import { FaClipboardList, FaBloggerB } from "react-icons/fa";
 import { SiBrandfolder } from "react-icons/si";
 import { BiCategoryAlt } from "react-icons/bi";
-import { Layout, Menu, theme } from "antd";
+import { Layout, Menu } from "antd";
+import { useSelector } from "react-redux";
+import ThemeToggle from "./ThemeToggle";
+import { useTheme } from "../context/ThemeContext";
 import { useNavigate } from "react-router-dom";
 import { logout } from "../utils/axiosconfig";
 const { Header, Sider, Content } = Layout;
 const MainLayout = () => {
-  const [collapsed, setCollapsed] = useState(false);
-  const {
-    token: { colorBgContainer },
-  } = theme.useToken();
+  // Starts collapsed on small screens; the Sider's breakpoint keeps it in sync.
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 992);
   const navigate = useNavigate();
+  const { theme } = useTheme();
+  const { pathname } = useLocation();
+  // Highlight the menu item for the current page (it used to stay on Dashboard).
+  const selectedKey = pathname.replace(/^\/admin\/?/, "").split("/")[0];
+  // The logged-in admin (the header used to show a hard-coded name, email and
+  // a stock photo from a theme demo site).
+  const admin = useSelector((state) => state?.auth?.user);
+  const adminName = [admin?.firstname, admin?.lastname].filter(Boolean).join(" ") || "Admin";
   return (
-    <Layout /* onContextMenu={(e) => e.preventDefault()} */>
-      <Sider trigger={null} collapsible collapsed={collapsed}>
-        <div className="logo">
-          <h2 className="text-white fs-5 text-center py-3 mb-0">
-            <span className="sm-logo">CF</span>
-            <span className="lg-logo">CartFlow</span>
-          </h2>
+    <Layout>
+      <Sider
+        trigger={null}
+        collapsible
+        collapsed={collapsed}
+        width={250}
+        collapsedWidth={72}
+        breakpoint="lg"
+        onBreakpoint={(broken) => setCollapsed(broken)}
+        // "light" here means "use the theme tokens": with antd's dark
+        // algorithm it renders dark; antd's own "dark" menu is always navy.
+        theme="light"
+        style={{ background: "var(--sider)" }}
+      >
+        <div className="admin-brand">
+          <span className="sm-logo">CF</span>
+          <span className="lg-logo">
+            Cart<span>Flow</span>
+          </span>
         </div>
         <Menu
-          theme="dark"
+          theme="light"
           mode="inline"
-          defaultSelectedKeys={[""]}
+          selectedKeys={[selectedKey]}
           onClick={({ key }) => {
             if (key === "signout") {
               // Ends the session on the server too (refresh cookie revoked).
@@ -170,80 +189,39 @@ const MainLayout = () => {
         />
       </Sider>
       <Layout className="site-layout">
-        <Header
-          className="d-flex justify-content-between ps-1 pe-5"
-          style={{
-            padding: 0,
-            background: colorBgContainer,
-          }}
-        >
-          {React.createElement(
-            collapsed ? MenuUnfoldOutlined : MenuFoldOutlined,
-            {
-              className: "trigger",
-              onClick: () => setCollapsed(!collapsed),
-            }
-          )}
-          <div className="d-flex gap-4 align-items-center">
-            <div className="d-flex gap-3 align-items-center dropdown">
-              <div>
-                <img
-                  width={32}
-                  height={32}
-                  src="https://stroyka-admin.html.themeforest.scompiler.ru/variants/ltr/images/customers/customer-4-64x64.jpg"
-                  alt=""
-                />
-              </div>
-              <div
-                role="button"
-                id="dropdownMenuLink"
-                data-bs-toggle="dropdown"
-                aria-expanded="false"
-              >
-                <h5 className="mb-0">Karan jain</h5>
-                <p className="mb-0">karanjain252727@gmail.com</p>
-              </div>
-              <div className="dropdown-menu" aria-labelledby="dropdownMenuLink">
-                <li>
-                  <Link
-                    className="dropdown-item py-1 mb-1"
-                    style={{ height: "auto", lineHeight: "20px" }}
-                    to="/"
-                  >
-                    View Profile
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    className="dropdown-item py-1 mb-1"
-                    style={{ height: "auto", lineHeight: "20px" }}
-                    to="/"
-                  >
-                    Signout
-                  </Link>
-                </li>
+        <Header className="admin-header">
+          <button
+            type="button"
+            className="trigger"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-label={collapsed ? "Expand menu" : "Collapse menu"}
+          >
+            {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+          </button>
+          <div className="d-flex gap-3 align-items-center">
+            <ThemeToggle />
+            <div className="admin-user">
+              <span className="avatar" aria-hidden="true">
+                {adminName.charAt(0).toUpperCase()}
+              </span>
+              <div className="admin-user__text">
+                <h5>{adminName}</h5>
+                <p>{admin?.email}</p>
               </div>
             </div>
           </div>
         </Header>
-        <Content
-          style={{
-            margin: "24px 16px",
-            padding: 24,
-            minHeight: 280,
-            background: colorBgContainer,
-          }}
-        >
+        <Content className="admin-content">
           <ToastContainer
             position="top-right"
-            autoClose={250}
+            autoClose={3000}
             hideProgressBar={false}
             newestOnTop={true}
             closeOnClick
             rtl={false}
             pauseOnFocusLoss
             draggable
-            theme="light"
+            theme={theme === "dark" ? "dark" : "light"}
           />
           <Outlet />
         </Content>
