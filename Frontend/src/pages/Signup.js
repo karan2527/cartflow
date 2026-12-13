@@ -1,12 +1,11 @@
-import React, { useEffect } from "react";
+import React from "react";
 import BreadCrumb from "../components/BreadCrumb";
 import Meta from "../components/Meta";
-import { Link, useNavigate } from "react-router-dom";
 import Container from "../components/Container";
 import CustomInput from "../components/CustomInput";
 import { useFormik } from "formik";
 import * as yup from "yup";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import { registerUser } from "../features/user/userSlice";
 
 let signUpSchema = yup.object({
@@ -24,9 +23,7 @@ let signUpSchema = yup.object({
 });
 
 const Signup = () => {
-  const authState = useSelector((state) => state.auth);
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const formik = useFormik({
     initialValues: {
       firstname: "",
@@ -40,12 +37,6 @@ const Signup = () => {
       dispatch(registerUser(values));
     },
   });
-
-  // useEffect(() => {
-  //   if (authState.createdUser !== null && authState.isError === false) {
-  //     navigate("/login");
-  //   }
-  // }, [authState]);
 
   return (
     <>

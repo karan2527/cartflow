@@ -1,5 +1,7 @@
 import React from "react";
+import "./styles/theme.css";
 import "./App.css";
+import "./styles/signature.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import Home from "./pages/Home";

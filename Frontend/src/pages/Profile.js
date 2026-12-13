@@ -6,6 +6,10 @@ import * as yup from "yup";
 import { useDispatch, useSelector } from "react-redux";
 import { updateProfile } from "../features/user/userSlice";
 import { FiEdit } from "react-icons/fi";
+import { Link } from "react-router-dom";
+import { BsBoxArrowRight, BsReceipt, BsHeart } from "react-icons/bs";
+import Meta from "../components/Meta";
+import { logout } from "../utils/axiosConfig";
 
 let profileSchema = yup.object({
   firstname: yup.string().required("First Name is Required"),
@@ -21,6 +25,16 @@ const Profile = () => {
   const dispatch = useDispatch();
   const userState = useSelector((state) => state.auth.user);
   const [edit, setEdit] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  // Same flow as the header: end the session on the server (so the refresh
+  // cookie stops working), clear the local session, then reload at home.
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    await logout();
+    window.location.assign("/");
+  };
+  const initials = `${userState?.firstname?.[0] || ""}${userState?.lastname?.[0] || ""}`.toUpperCase() || "?";
   const formik = useFormik({
     initialValues: {
       firstname: userState?.firstname,
@@ -37,17 +51,48 @@ const Profile = () => {
 
   return (
     <>
+      <Meta title="My Profile" />
       <BreadCrumb title="My Profile" />
       <Container class1="cart-wrapper home-wrapper-2 py-5">
-        <div className="row">
-          <div className="col-12">
-            <div className="d-flex justify-content-between align-items-center">
-              <h3 className="my-3">Update Profile</h3>
-
-              <FiEdit className="fs-3" onClick={() => setEdit(false)} />
-            </div>
+        <div className="row g-4">
+          <div className="col-12 col-lg-4">
+            <aside className="account-card">
+              <div className="avatar-lg" aria-hidden="true">
+                {initials}
+              </div>
+              <h2 className="account-name">
+                {userState?.firstname} {userState?.lastname}
+              </h2>
+              <p className="account-email">{userState?.email}</p>
+              <nav className="account-links" aria-label="Account">
+                <Link to="/my-orders">
+                  <BsReceipt aria-hidden="true" /> My orders
+                </Link>
+                <Link to="/wishlist">
+                  <BsHeart aria-hidden="true" /> Wishlist
+                </Link>
+              </nav>
+              <button
+                type="button"
+                className="button logout-button w-100"
+                onClick={handleLogout}
+                disabled={loggingOut}
+              >
+                <BsBoxArrowRight aria-hidden="true" />
+                {loggingOut ? "Logging out..." : "Log out"}
+              </button>
+            </aside>
           </div>
-          <div className="col-12">
+          <div className="col-12 col-lg-8">
+            <div className="order-panel">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <h3 className="my-2">Profile details</h3>
+              {edit && (
+                <button type="button" className="button button-ghost" onClick={() => setEdit(false)}>
+                  <FiEdit aria-hidden="true" /> Edit
+                </button>
+              )}
+            </div>
             <form action="" onSubmit={formik.handleSubmit}>
               <div className="mb-3">
                 <div className="mb-3">
@@ -100,7 +145,7 @@ const Profile = () => {
                   onChange={formik.handleChange("email")}
                   onBlur={formik.handleBlur("email")}
                 />
-                <div className="error">
+                <div className="error mb-3">
                   {formik.touched.email && formik.errors.email}
                 </div>
                 <div className="mb-3">
@@ -124,11 +169,24 @@ const Profile = () => {
               </div>
 
               {edit === false && (
-                <button type="submit" className="btn btn-primary">
-                  Save
-                </button>
+                <div className="d-flex gap-10">
+                  <button type="submit" className="button">
+                    Save changes
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    onClick={() => {
+                      formik.resetForm();
+                      setEdit(true);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
               )}
             </form>
+            </div>
           </div>
         </div>
       </Container>

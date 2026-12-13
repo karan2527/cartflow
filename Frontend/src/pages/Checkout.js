@@ -163,7 +163,7 @@ const Checkout = () => {
       key: result.data.keyId, // Public key ID supplied by the backend from its env config
       amount: amount,
       currency: currency,
-      name: "Cart's corner",
+      name: "CartFlow",
       description: "Order payment",
       order_id: order_id,
       handler: verifyPayment,
@@ -191,10 +191,10 @@ const Checkout = () => {
   return (
     <>
       <Container class1="checkout-wrapper py-5 home-wrapper-2">
-        <div className="row">
-          <div className="col-7">
-            <div className="checkout-left-data">
-              <h3 className="website-name">Cart Corner</h3>
+        <div className="row g-4">
+          <div className="col-12 col-lg-7">
+            <div className="checkout-left-data order-panel">
+              <h3 className="website-name">CartFlow</h3>
               <nav
                 style={{ "--bs-breadcrumb-divider": ">" }}
                 aria-label="breadcrumb"
@@ -375,8 +375,10 @@ const Checkout = () => {
               </form>
             </div>
           </div>
-          <div className="col-5">
-            <div className="border-bottom py-4">
+          <div className="col-12 col-lg-5">
+            <div className="checkout-summary" style={{ position: "sticky", top: "calc(var(--header-h) + 16px)" }}>
+            <h4 className="title mb-3">Order summary</h4>
+            <div className="border-bottom pb-3">
               {cartState &&
                 cartState?.map((item, index) => {
                   return (
@@ -387,16 +389,19 @@ const Checkout = () => {
                       <div className="w-75 d-flex gap-10">
                         <div className="w-25 position-relative">
                           <span
-                            style={{ top: "-10px", right: "2px" }}
-                            className="badge bg-secondary text-white rounded-circle p-2 position-absolute"
+                            style={{ top: "-8px", right: "-8px", background: "var(--accent)", color: "var(--on-accent)" }}
+                            className="badge rounded-pill position-absolute"
+                            // quantity bubble on the thumbnail
+                            aria-label={`Quantity ${item?.quantity}`}
                           >
                             {item?.quantity}
                           </span>
                           <img
                             src={getProductImage(item?.productId)}
-                            width={100}
-                            height={100}
-                            alt="product"
+                            width={72}
+                            height={72}
+                            style={{ objectFit: "contain", background: "#f4f5f7", borderRadius: 10 }}
+                            alt=""
                           />
                         </div>
                         <div>
@@ -480,6 +485,7 @@ const Checkout = () => {
                   ? totalAmount + SHIPPING_FEE
                   : "0"}
               </h5>
+            </div>
             </div>
           </div>
         </div>

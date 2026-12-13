@@ -1,125 +1,103 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { BsLinkedin, BsGithub, BsYoutube, BsInstagram } from "react-icons/bs";
-import newsletter from "../images/newsletter.png";
+import { BsLinkedin, BsGithub, BsYoutube, BsInstagram, BsEnvelope, BsTelephone, BsGeoAlt } from "react-icons/bs";
+
+// Quick links go to the store filtered by category (they used to be links
+// without a destination).
+const QUICK_LINKS = ["Laptop", "Watch", "Speaker", "Camera"];
+
 const Footer = () => {
   return (
-    <>
-      <footer className="py-4">
-        <div className="container-xxl">
-          <div className="row align-items-center">
-            <div className="col-5">
-              <div className="footer-top-data d-flex gap-30 align-items-center">
-                <img src={newsletter} alt="newsletter" />
-                <h2 className="mb-0 text-white">Sign Up for Newsletter</h2>
-              </div>
+    <footer className="site-footer">
+      <div className="container-xxl py-5">
+        <div className="footer-newsletter d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-15 mb-5">
+          <div>
+            <h2 className="mb-1">Get deals in your inbox</h2>
+            <p className="mb-0">New arrivals and offers, about once a week.</p>
+          </div>
+          {/* No newsletter API yet, so this form only stops the page reload. */}
+          <form className="d-flex gap-10 flex-grow-1" style={{ maxWidth: 480 }} onSubmit={(e) => e.preventDefault()}>
+            <label htmlFor="newsletter-email" className="visually-hidden">
+              Your email address
+            </label>
+            <input id="newsletter-email" type="email" className="form-control" placeholder="Your email address" />
+            <button type="submit" className="button">
+              Subscribe
+            </button>
+          </form>
+        </div>
+        <div className="row g-4">
+          <div className="col-12 col-md-6 col-lg-4">
+            <Link to="/" className="brand-logo mb-3">
+              Cart<span>Flow</span>
+            </Link>
+            <address className="d-flex gap-10 mb-2">
+              <BsGeoAlt className="mt-1 flex-shrink-0" aria-hidden="true" />
+              <span>
+                Hno: Daiict college, Reliance Cross Rd,
+                <br />
+                Gandhinagar, Gujarat 382007
+              </span>
+            </address>
+            <a href="tel:+918264954234" className="d-flex align-items-center gap-10 mb-2">
+              <BsTelephone aria-hidden="true" /> +91 8264954234
+            </a>
+            <a href="mailto:karanjain252727@gmail.com" className="d-flex align-items-center gap-10">
+              <BsEnvelope aria-hidden="true" /> karanjain252727@gmail.com
+            </a>
+          </div>
+          <div className="col-6 col-md-3 col-lg-2">
+            <h4>Information</h4>
+            <div className="d-flex flex-column gap-10">
+              <Link to="/privacy-policy">Privacy Policy</Link>
+              <Link to="/refund-policy">Refund Policy</Link>
+              <Link to="/shipping-policy">Shipping Policy</Link>
+              <Link to="/term-conditions">Terms &amp; Conditions</Link>
             </div>
-            <div className="col-7">
-              <div className="input-group">
-                <input
-                  type="text"
-                  className="form-control py-1"
-                  placeholder="Your Email Address"
-                  aria-label="Your Email Address"
-                  aria-describedby="basic-addon2"
-                />
-                <span className="input-group-text p-2" id="basic-addon2">
-                  Subscribe
-                </span>
-              </div>
+          </div>
+          <div className="col-6 col-md-3 col-lg-2">
+            <h4>Account</h4>
+            <div className="d-flex flex-column gap-10">
+              <Link to="/my-profile">My Profile</Link>
+              <Link to="/my-orders">My Orders</Link>
+              <Link to="/wishlist">Wishlist</Link>
+              <Link to="/contact">Contact</Link>
+            </div>
+          </div>
+          <div className="col-6 col-md-6 col-lg-2">
+            <h4>Shop</h4>
+            <div className="d-flex flex-column gap-10">
+              {QUICK_LINKS.map((category) => (
+                <Link key={category} to={`/product?category=${encodeURIComponent(category)}`}>
+                  {category}
+                </Link>
+              ))}
+              <Link to="/blogs">Blogs</Link>
+            </div>
+          </div>
+          <div className="col-6 col-md-6 col-lg-2">
+            <h4>Follow us</h4>
+            <div className="d-flex flex-wrap gap-10">
+              <a className="social-link" href="https://www.linkedin.com" target="_blank" rel="noreferrer" aria-label="LinkedIn">
+                <BsLinkedin aria-hidden="true" />
+              </a>
+              <a className="social-link" href="https://www.instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram">
+                <BsInstagram aria-hidden="true" />
+              </a>
+              <a className="social-link" href="https://github.com" target="_blank" rel="noreferrer" aria-label="GitHub">
+                <BsGithub aria-hidden="true" />
+              </a>
+              <a className="social-link" href="https://www.youtube.com" target="_blank" rel="noreferrer" aria-label="YouTube">
+                <BsYoutube aria-hidden="true" />
+              </a>
             </div>
           </div>
         </div>
-      </footer>
-      <footer className="py-4">
-        <div className="container-xxl">
-          <div className="row">
-            <div className="col-4">
-              <h4 className="text-white mb-4">Contact Us</h4>
-              <div>
-                <address className="text-white fs-6">
-                  Hno : Daiict college, Reliance Cross Rd, <br />{" "}
-                  Gandhinagar,Gujarat <br />
-                  PinCode: 382007
-                </address>
-                <a
-                  href="tel:+91 8264954234"
-                  className="mt-3 d-block mb-1 text-white"
-                >
-                  +91 8264954234
-                </a>
-                <a
-                  href="mailto:karanjain252727@gmail.com"
-                  className="mt-2 d-block mb-0 text-white"
-                >
-                  karanjain252727@gmail.com
-                </a>
-                <div className="social_icons d-flex align-items-center gap-30 mt-4">
-                  <a className="text-white" href="#">
-                    <BsLinkedin className="fs-4" />
-                  </a>
-                  <a className="text-white" href="#">
-                    <BsInstagram className="fs-4" />
-                  </a>
-                  <a className="text-white" href="#">
-                    <BsGithub className="fs-4" />
-                  </a>
-                  <a className="text-white" href="#">
-                    <BsYoutube className="fs-4" />
-                  </a>
-                </div>
-              </div>
-            </div>
-            <div className="col-3">
-              <h4 className="text-white mb-4">Information</h4>
-              <div className="footer-link d-flex flex-column">
-                <Link to="/privacy-policy" className="text-white py-2 mb-1">
-                  Privacy Policy
-                </Link>
-                <Link to="/refund-policy" className="text-white py-2 mb-1">
-                  Refund Policy
-                </Link>
-                <Link to="/shipping-policy" className="text-white py-2 mb-1">
-                  Shipping Policy
-                </Link>
-                <Link to="/term-conditions" className="text-white py-2 mb-1">
-                  Terms & Conditions
-                </Link>
-                <Link className="text-white py-2 mb-1">Blogs</Link>
-              </div>
-            </div>
-            <div className="col-3">
-              <h4 className="text-white mb-4">Account</h4>
-              <div className="footer-link d-flex flex-column">
-                <Link className="text-white py-2 mb-1">About Us</Link>
-                <Link className="text-white py-2 mb-1">Faq</Link>
-                <Link className="text-white py-2 mb-1">Contact</Link>
-              </div>
-            </div>
-            <div className="col-2">
-              <h4 className="text-white mb-4">Quick Links</h4>
-              <div className="footer-link d-flex flex-column">
-                <Link className="text-white py-2 mb-1">Laptops</Link>
-                <Link className="text-white py-2 mb-1">Headphones</Link>
-                <Link className="text-white py-2 mb-1">Tablets</Link>
-                <Link className="text-white py-2 mb-1">Watch</Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </footer>
-      <footer className="py-4">
-        <div className="container-xxl">
-          <div className="row">
-            <div className="col-12">
-              <p className="text-center mb-0 text-white">
-                &copy; {new Date().getFullYear()}; Powered by Cart Corner
-              </p>
-            </div>
-          </div>
-        </div>
-      </footer>
-    </>
+      </div>
+      <div className="footer-bottom py-3">
+        <p className="text-center mb-0">&copy; {new Date().getFullYear()} CartFlow. All rights reserved.</p>
+      </div>
+    </footer>
   );
 };
 

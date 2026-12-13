@@ -7,6 +7,9 @@ import Container from "../components/Container";
 import { useDispatch, useSelector } from "react-redux";
 import { getAllProducts } from "../features/products/productSlilce";
 import api from "../utils/axiosConfig";
+import { BsFunnel, BsSearch, BsExclamationTriangle, BsX } from "react-icons/bs";
+import { ProductGridSkeleton } from "../components/Skeleton";
+import EmptyState from "../components/EmptyState";
 
 // The same tags the admin can pick when adding a product.
 const PRODUCT_TAGS = ["featured", "popular", "special"];
@@ -16,7 +19,10 @@ const FILTER_LABELS = { q: "Search", category: "Category", brand: "Brand", tag: 
 
 const OurStore = () => {
   const dispatch = useDispatch();
-  const [grid, setGrid] = useState(4);
+  const [grid, setGrid] = useState(3);
+  const [filtersOpen, setFiltersOpen] = useState(false); // mobile only
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const productState = useSelector((state) => state?.product?.product);
   const pagination = useSelector((state) => state?.product?.pagination);
   const isLoading = useSelector((state) => state?.product?.isLoading);
@@ -60,6 +66,7 @@ const OurStore = () => {
 
   const queryKey = searchParams.toString();
   useEffect(() => {
+    setLoadError("");
     dispatch(
       getAllProducts({
         ...filters,
@@ -68,10 +75,13 @@ const OurStore = () => {
         page,
         limit: PAGE_SIZE,
       })
-    );
+    )
+      .unwrap()
+      .catch((message) => setLoadError(message || "Could not load products"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
     // queryKey captures every URL value used above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryKey, dispatch]);
+  }, [queryKey, reloadKey, dispatch]);
 
   const total = pagination?.total ?? productState?.length ?? 0;
   const pages = pagination?.pages ?? 1;
@@ -85,7 +95,19 @@ const OurStore = () => {
       <BreadCrumb title="Our Store" />
       <Container class1="store-wrapper home-wrapper-2 py-5">
         <div className="row">
-          <div className="col-3">
+          <div className="col-12 col-lg-3">
+            <button
+              type="button"
+              className="btn btn-outline-dark filters-toggle align-items-center gap-10 mb-3"
+              aria-expanded={filtersOpen}
+              aria-controls="store-filters"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <BsFunnel aria-hidden="true" />
+              {filtersOpen ? "Hide filters" : "Show filters"}
+              {activeFilters.length > 0 && <span className="badge bg-dark">{activeFilters.length}</span>}
+            </button>
+            <div id="store-filters" className={`store-filters ${filtersOpen ? "open" : ""}`}>
             <div className="filter-card mb-3">
               <h3 className="filter-title">Shop By Categories</h3>
               <ul className="ps-0">
@@ -162,15 +184,17 @@ const OurStore = () => {
                 </div>
               </div>
             </div>
+            </div>
           </div>
-          <div className="col-9">
+          <div className="col-12 col-lg-9">
             <div className="filter-sort-grid mb-4">
-              <div className="d-flex justify-content-between align-items-center">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-10">
                 <div className="d-flex align-items-center gap-10">
-                  <p className="mb-0 d-block" style={{ width: "100px" }}>
-                    Sort By:
-                  </p>
+                  <label htmlFor="store-sort" className="mb-0 text-nowrap text-muted">
+                    Sort by
+                  </label>
                   <select
+                    id="store-sort"
                     value={sort}
                     className="form-control form-select"
                     aria-label="Sort products"
@@ -186,7 +210,7 @@ const OurStore = () => {
                 </div>
                 <div className="d-flex align-items-center gap-10">
                   <p className="totalproducts mb-0">{total} Products</p>
-                  <div className="d-flex gap-10 align-items-center grid">
+                  <div className="d-none d-md-flex gap-10 align-items-center grid">
                     {[
                       [3, "gr4"],
                       [4, "gr3"],
@@ -197,8 +221,11 @@ const OurStore = () => {
                         key={icon}
                         onClick={() => setGrid(size)}
                         src={`/images/${icon}.svg`}
-                        className="d-block img-fluid"
+                        className={`d-block img-fluid ${grid === size ? "active" : ""}`}
                         alt={`${12 / size} per row`}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === "Enter" && setGrid(size)}
                       />
                     ))}
                   </div>
@@ -209,15 +236,15 @@ const OurStore = () => {
             {activeFilters.length > 0 && (
               <div className="d-flex flex-wrap align-items-center gap-10 mb-3">
                 {activeFilters.map((key) => (
-                  <span key={key} className="badge bg-white text-dark border rounded-3 py-2 px-3">
-                    {FILTER_LABELS[key]}: {filters[key]}{" "}
+                  <span key={key} className="filter-chip">
+                    {FILTER_LABELS[key]}: {filters[key]}
                     <button
                       type="button"
-                      className="btn-close ms-1"
-                      style={{ fontSize: "8px" }}
                       aria-label={`Remove ${FILTER_LABELS[key]} filter`}
                       onClick={() => setParam(key, "")}
-                    ></button>
+                    >
+                      <BsX aria-hidden="true" />
+                    </button>
                   </span>
                 ))}
                 <button type="button" className="btn btn-link p-0" onClick={clearFilters}>
@@ -227,26 +254,35 @@ const OurStore = () => {
             )}
 
             <div className="products-list pb-4">
-              {isLoading && !productState?.length ? (
-                <p className="text-center py-5">Loading products...</p>
+              {loadError ? (
+                <EmptyState
+                  icon={<BsExclamationTriangle />}
+                  title="Couldn't load products"
+                  text={loadError}
+                  actionLabel="Try again"
+                  onAction={() => setReloadKey((n) => n + 1)}
+                />
+              ) : isLoading && !productState?.length ? (
+                <ProductGridSkeleton count={PAGE_SIZE} className={`product-grid cols-${grid}`} />
               ) : productState?.length ? (
-                <div className="d-flex gap-10 flex-wrap">
+                // key: re-run the staggered fade-in for every new result page
+                <div key={queryKey} className={`product-grid cols-${grid} stagger`}>
                   <ProductCard data={productState} grid={grid} />
                 </div>
               ) : (
-                <div className="text-center py-5">
-                  <h5>No products match these filters</h5>
-                  {activeFilters.length > 0 && (
-                    <button type="button" className="button border-0 mt-2" onClick={clearFilters}>
-                      Clear filters
-                    </button>
-                  )}
-                </div>
+                <EmptyState
+                  icon={<BsSearch />}
+                  title={filters.q ? `No results for "${filters.q}"` : "No products match these filters"}
+                  text="Try a different search, or clear some filters."
+                  {...(activeFilters.length > 0
+                    ? { actionLabel: "Clear filters", onAction: clearFilters }
+                    : { actionLabel: "Browse all products", actionTo: "/product" })}
+                />
               )}
             </div>
 
             {pages > 1 && (
-              <nav aria-label="Product pages" className="d-flex justify-content-center gap-10 pb-5">
+              <nav aria-label="Product pages" className="pagination-bar d-flex flex-wrap justify-content-center gap-10 pb-5">
                 <button
                   type="button"
                   className="btn btn-outline-dark"

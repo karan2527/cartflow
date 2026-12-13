@@ -1,24 +1,19 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import ReactStars from "react-rating-stars-component";
-import { useLocation, useNavigate } from "react-router-dom";
-
-import wish from "../images/wish.svg";
-// import wishlist from "../images/wishlist.svg";
-// import watch from "../images/watch.jpg";
-// import watch2 from "../images/watch-1.avif";
-// import addcart from "../images/add-cart.svg";
-import view from "../images/view.svg";
+import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { addToWishlist } from "../features/products/productSlilce";
 import { AiFillHeart, AiOutlineHeart } from "react-icons/ai";
-import { useState } from "react";
 import { getProductImage } from "../utils/productImage";
+import { getuserProductWishlist } from "../features/user/userSlice";
+import { onTiltMove, onTiltLeave } from "../utils/motion";
+import { toast } from "react-toastify";
 
+// With `grid` the parent (store page) lays the cards out in a CSS grid;
+// without it each card is a responsive Bootstrap column.
 const ProductCard = (props) => {
-  const navigate = useNavigate();
   const { grid, data } = props;
   const dispatch = useDispatch();
-  const location = useLocation();
 
   const wishlistState = useSelector((state) => state?.auth?.wishlist?.wishlist);
 
@@ -32,100 +27,77 @@ const ProductCard = (props) => {
     return wishlist?.some((item) => item._id === productId);
   };
 
+  const isLoggedIn = useSelector((state) => Boolean(state?.auth?.user?.token));
+
+  // Flip the heart at once (optimistic), then reload the wishlist from the
+  // server so the header count and every other card agree with it. If the
+  // request fails, the reload also puts the heart back.
   const addToWish = (productId) => {
+    if (!isLoggedIn) {
+      toast.info("Log in to save products to your wishlist");
+      return;
+    }
     if (isProductInWishlist(productId)) {
-      dispatch(addToWishlist(productId)); // Dispatch the action to update the wishlist in Redux store
-
-      const updatedWishlist = wishlist.filter((item) => item._id !== productId);
-      setWishlist(updatedWishlist);
+      setWishlist(wishlist.filter((item) => item._id !== productId));
     } else {
-      dispatch(addToWishlist(productId)); // Dispatch the action to update the wishlist in Redux store
-
       const product = data.find((item) => item._id === productId);
       setWishlist([...wishlist, product]);
     }
+    dispatch(addToWishlist(productId))
+      .unwrap()
+      .catch(() => {})
+      .finally(() => dispatch(getuserProductWishlist()));
   };
+
+  const formatPrice = (price) => `Rs. ${Number(price || 0).toLocaleString("en-IN")}`;
 
   return (
     <>
-      {data?.map((item, index) => {
+      {data?.map((item) => {
         const isWishlist = isProductInWishlist(item._id);
+        const hasAltImage = Boolean(item?.images?.[1]?.url);
+        const productUrl = "/product/" + item?._id;
         return (
-          <div
-            key={index}
-            className={` ${
-              location.pathname == "/product" ? `gr-${grid}` : "col-3"
-            } `}
-          >
-            <div className="product-card position-relative">
+          <div key={item?._id} className={grid ? "" : "col-6 col-md-4 col-lg-3 mb-4"}>
+            <div className="product-card position-relative" onPointerMove={onTiltMove} onPointerLeave={onTiltLeave}>
               <div className="wishlist-icon position-absolute">
                 <button
-                  className="border-0 bg-transparent"
-                  onClick={(e) => addToWish(item?._id)}
+                  type="button"
+                  className={`wishlist-btn ${isWishlist ? "is-active" : ""}`}
+                  onClick={() => addToWish(item?._id)}
+                  aria-label={isWishlist ? `Remove ${item?.title} from wishlist` : `Add ${item?.title} to wishlist`}
+                  aria-pressed={isWishlist}
                 >
-                  {isWishlist ? (
-                    <AiFillHeart className="fs-5 me-1" />
-                  ) : (
-                    <AiOutlineHeart className="fs-5 me-1" />
-                  )}
+                  {isWishlist ? <AiFillHeart aria-hidden="true" /> : <AiOutlineHeart aria-hidden="true" />}
                 </button>
               </div>
 
-              <div className="product-image">
-                <img
-                  src={getProductImage(item)}
-                  // className="img-fluid d"
-                  alt="product image"
-                  height={"250px"}
-                  width={"100%"}
-                  onClick={() => navigate("/product/" + item?._id)}
-                />
-                <img
-                  src={getProductImage(item, 1)}
-                  // className="img-fluid d"
-                  alt="product image"
-                  height={"250px"}
-                  width={"100%"}
-                  onClick={() => navigate("/product/" + item?._id)}
-                />
-              </div>
+              <Link to={productUrl} className={`product-image ${hasAltImage ? "has-alt" : ""}`} tabIndex={-1} aria-hidden="true">
+                <img src={getProductImage(item)} alt="" loading="lazy" />
+                {hasAltImage && <img src={getProductImage(item, 1)} alt="" loading="lazy" />}
+              </Link>
               <div className="product-details">
                 <h6 className="brand">{item?.brand}</h6>
-                <h5 className="product-title">
-                  {grid === 12 || grid === 6
-                    ? item?.title
-                    : item?.title?.substr(0, 80) + "..."}
-                </h5>
+                <Link to={productUrl} className="product-link">
+                  <h5 className="product-title" title={item?.title}>
+                    {item?.title}
+                  </h5>
+                </Link>
+                {grid === 12 && item?.description && (
+                  <p className="description">{item.description.replace(/<[^>]+>/g, "").slice(0, 160)}</p>
+                )}
                 <ReactStars
                   // Re-mount per product/rating: the widget ignores value changes,
                   // so a card reused on another page would keep the old stars.
                   key={`${item?._id}-${item?.totalrating ?? 0}`}
                   count={5}
-                  size={24}
+                  size={18}
                   value={item?.totalrating ?? 0}
                   edit={false}
-                  activeColor="#ffd700"
+                  color="#5b6475"
+                  activeColor="#ffc94d"
                 />
-
-                <p className="price">Rs.{item?.price}</p>
-              </div>
-              <div className="action-bar position-absolute">
-                <div className="d-flex flex-column gap-15">
-                  {/* <button className="border-0 bg-transparent">
-                    <img src={prodcompare} alt="compare" />
-                  </button> */}
-
-                  {/* <button className="border-0 bg-transparent">
-                    <img
-                      onClick={() => navigate("/product/" + item?._id)}
-                      src={view}
-                      alt="view"
-                    />
-                  </button> */}
-                  {/* <button className="border-0 bg-transparent">
-                    <img src={addcart} alt="addcart" />
-                  </button> */}
-                </div>
+                <p className="price">{formatPrice(item?.price)}</p>
               </div>
             </div>
           </div>

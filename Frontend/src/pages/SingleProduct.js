@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReactStars from "react-rating-stars-component";
 import BreadCrumb from "../components/BreadCrumb";
 import Meta from "../components/Meta";
 import ProductCard from "../components/ProductCard";
 import ReactImageZoom from "react-image-zoom";
+import { flyToCart } from "../utils/motion";
 import Color from "../components/Color";
 import { AiOutlineHeart, AiFillHeart } from "react-icons/ai";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -11,11 +12,14 @@ import Container from "../components/Container";
 import { useDispatch, useSelector } from "react-redux";
 import {
   addRating,
+  addToWishlist,
   getAProduct,
   getAllProducts,
 } from "../features/products/productSlilce";
+import { ProductPageSkeleton } from "../components/Skeleton";
+import { BsLink45Deg, BsTruck, BsBoxSeam } from "react-icons/bs";
 import { toast } from "react-toastify";
-import { addProdToCart, getUserCart } from "../features/user/userSlice";
+import { addProdToCart, getUserCart, getuserProductWishlist } from "../features/user/userSlice";
 import { toSafeHtml } from "../utils/sanitizeHtml";
 import { getProductImage } from "../utils/productImage";
 import api, { getStoredUser } from "../utils/axiosConfig";
@@ -31,7 +35,6 @@ const SingleProduct = () => {
   const productState = useSelector((state) => state?.product?.singleproduct);
   const productsState = useSelector((state) => state?.product?.product);
   const cartState = useSelector((state) => state?.auth?.cartProducts);
-  const rat = productState?.totalrating;
   const wishlistState = useSelector((state) => state?.auth?.wishlist?.wishlist);
 
   const isLoggedIn = Boolean(getStoredUser()?.token);
@@ -51,6 +54,7 @@ const SingleProduct = () => {
     [cartState, getProductId]
   );
 
+  const addButtonRef = useRef(null);
   const uploadCart = () => {
     if (color === null) {
       toast.error("Please choose Color");
@@ -66,6 +70,8 @@ const SingleProduct = () => {
         })
       )
         .unwrap()
+        // A dot flies from the button to the cart icon, then we open the cart.
+        .then(() => flyToCart(addButtonRef.current))
         .then(() => navigate("/cart"))
         .catch(() => {}); // the error toast is shown by the slice
     }
@@ -105,15 +111,11 @@ const SingleProduct = () => {
     (r) => (r.postedby?._id || r.postedby) === getStoredUser()?._id
   );
   const copyToClipboard = (text) => {
-    var textField = document.createElement("textarea");
-    textField.innerText = text;
-    document.body.appendChild(textField);
-    textField.select();
-    document.execCommand("copy");
-    textField.remove();
+    navigator.clipboard
+      ?.writeText(text)
+      .then(() => toast.success("Link copied"))
+      .catch(() => toast.error("Couldn't copy the link"));
   };
-
-  const closeModal = () => {};
   // B21: the old loop only saved the list when it met a NON-popular product,
   // and re-ran on the wrong state, so the section was often empty or stale.
   const popularProduct = useMemo(
@@ -126,12 +128,27 @@ const SingleProduct = () => {
 
   const [star, setStar] = useState(null);
   const [comment, setComment] = useState(null);
-  const [like, setLike] = useState(false);
-  const [isFilled, setIsFilled] = useState(false);
-
-  const handleToggle = () => {
-    setIsFilled(!isFilled);
+  // The heart used to only flip a local flag; it now really adds/removes the
+  // product from the wishlist (the same API the product cards use).
+  const inWishlist = (wishlistState || []).some((item) => item?._id === getProductId);
+  const toggleWishlist = () => {
+    if (!isLoggedIn) {
+      toast.info("Log in to save products to your wishlist");
+      return;
+    }
+    dispatch(addToWishlist(getProductId))
+      .unwrap()
+      .then(() => dispatch(getuserProductWishlist()))
+      .catch(() => {});
   };
+  useEffect(() => {
+    if (isLoggedIn) dispatch(getuserProductWishlist());
+  }, [isLoggedIn, dispatch]);
+
+  // The zoom widget has a fixed pixel size, so on small screens show a plain image.
+  const isWideScreen = typeof window !== "undefined" && window.matchMedia("(min-width: 992px)").matches;
+  const isLoaded = productState?._id === getProductId;
+  const inStock = Number(productState?.quantity) > 0;
 
   const addRatingToProduct = () => {
     if (star === null) {
@@ -155,40 +172,48 @@ const SingleProduct = () => {
       <Meta title={productState?.title || "Product"} />
       <BreadCrumb title={productState?.title} />
       <Container class1="main-product-wrapper py-5 home-wrapper-2">
-        <div className="row">
-          <div className="col-6">
+        {!isLoaded ? (
+          <ProductPageSkeleton />
+        ) : (
+        <div className="row g-4">
+          <div className="col-12 col-lg-6">
             <div className="main-product-image">
               <div>
-                <ReactImageZoom {...props} />
+                {isWideScreen ? (
+                  <ReactImageZoom {...props} />
+                ) : (
+                  <img src={getProductImage(productState)} alt={productState?.title} className="w-100" style={{ aspectRatio: "1 / 1" }} />
+                )}
               </div>
             </div>
-            <div className="other-product-images d-flex flex-wrap gap-15">
-              {productState?.images?.map((item, index) => {
-                return (
+            {productState?.images?.length > 1 && (
+              <div className="other-product-images d-flex flex-wrap gap-15 mt-3">
+                {productState.images.map((item, index) => (
                   <div key={item?.public_id || index}>
-                    <img src={item?.url} className="img-fluid" alt="" />
+                    <img src={item?.url} className="img-fluid" alt={`${productState?.title} view ${index + 1}`} />
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
-          <div className="col-6">
+          <div className="col-12 col-lg-6">
             <div className="main-product-details">
               <div className="border-bottom">
                 <h3 className="title">{productState?.title}</h3>
               </div>
               <div className="border-bottom py-3">
-                <p className="price"> Rs. {productState?.price}/-</p>
+                <p className="price">Rs. {Number(productState?.price || 0).toLocaleString("en-IN")}</p>
                 <div className="d-flex align-items-center gap-10">
                   <ReactStars
                     // The widget only reads value when it first mounts (before the
                     // product has loaded); a changing key re-mounts it with the real average.
                     key={`top-${getProductId}-${productState?.totalrating ?? 0}`}
                     count={5}
-                    size={24}
+                    size={22}
                     value={productState?.totalrating ?? 0}
                     edit={false}
-                    activeColor="#ffd700"
+                    color="#5b6475"
+                    activeColor="#ffc94d"
                   />
                   <p className="mb-0 t-review">
                     ( {productState?.ratingCount ?? productState?.ratings?.length ?? 0} Reviews )
@@ -199,10 +224,6 @@ const SingleProduct = () => {
                 </a>
               </div>
               <div className=" py-3">
-                <div className="d-flex gap-10 align-items-center my-2">
-                  <h3 className="product-heading">Type :</h3>
-                  <p className="product-data">{productState?.category}</p>
-                </div>
                 <div className="d-flex gap-10 align-items-center my-2">
                   <h3 className="product-heading">Brand :</h3>
                   <p className="product-data">{productState?.brand}</p>
@@ -216,8 +237,10 @@ const SingleProduct = () => {
                   <p className="product-data">{productState?.tags}</p>
                 </div>
                 <div className="d-flex gap-10 align-items-center my-2">
-                  <h3 className="product-heading">Availablity :</h3>
-                  <p className="product-data">In Stock</p>
+                  <h3 className="product-heading">Availability :</h3>
+                  <p className={`product-data fw-semibold ${inStock ? "text-success" : "text-danger"}`}>
+                    {inStock ? "In stock" : "Out of stock"}
+                  </p>
                 </div>
                 {/* <div className="d-flex gap-10 flex-column mt-2 mb-3">
                   <h3 className="product-heading">Size :</h3>
@@ -246,32 +269,29 @@ const SingleProduct = () => {
                   </div>
                 )}
 
-                <div className="d-flex align-items-center gap-15 flex-row mt-2 mb-3">
-                  <h3 className="product-heading">Quantity :</h3>
+                <div className="d-flex flex-wrap align-items-center gap-15 mt-3 mb-3">
                   {alreadyAdded === false && (
-                    <div className="">
+                    <div className="d-flex align-items-center gap-10">
+                      <label htmlFor="product-qty" className="product-heading">
+                        Quantity
+                      </label>
                       <input
                         type="number"
-                        name=""
                         min={1}
                         max={10}
                         className="form-control"
-                        style={{ width: "70px" }}
-                        id=""
+                        style={{ width: "80px" }}
+                        id="product-qty"
                         onChange={(e) => setQuantity(e.target.value)}
                         value={quantity}
                       />
                     </div>
                   )}
-                  <div
-                    className={
-                      alreadyAdded
-                        ? "ms-0"
-                        : "ms-5" + "d-flex align-items-center gap-30"
-                    }
-                  >
+                  <div className="d-flex align-items-center gap-10">
                     <button
+                      ref={addButtonRef}
                       className="button border-0"
+                      disabled={!alreadyAdded && !inStock}
                       // data-bs-toggle="modal"
                       // data-bs-target="#staticBackdrop"
                       type="button"
@@ -281,52 +301,39 @@ const SingleProduct = () => {
                     >
                       {alreadyAdded ? "Go to Cart" : "Add to Cart "}
                     </button>
-                    {/* <button className="button signup">Buy It Now</button> */}
+                    <button
+                      type="button"
+                      className={`button button-ghost ${inWishlist ? "text-danger" : ""}`}
+                      onClick={toggleWishlist}
+                      aria-pressed={inWishlist}
+                    >
+                      {inWishlist ? <AiFillHeart aria-hidden="true" /> : <AiOutlineHeart aria-hidden="true" />}
+                      {inWishlist ? "Saved" : "Wishlist"}
+                    </button>
                   </div>
                 </div>
-                <div className="d-flex align-items-center gap-15">
-                  {/* <div>
-                    <a href="">
-                      <TbGitCompare className="fs-5 me-2" /> Add to Compare
-                    </a>
-                  </div> */}
-                  <div>
-                    {isFilled ? (
-                      <AiFillHeart
-                        className="fs-5 me-2"
-                        onClick={handleToggle}
-                      />
-                    ) : (
-                      <AiOutlineHeart
-                        className="fs-5 me-2"
-                        onClick={handleToggle}
-                      />
-                    )}
-                  </div>
-                </div>
-                <div className="d-flex gap-10 flex-column  my-3">
-                  <h3 className="product-heading">Shipping & Returns :</h3>
-                  <p className="product-data">
-                    Free shipping and returns available on all orders! <br /> We
-                    ship all India domestic orders within
-                    <b> 5-10 business days!</b>
+                <div className="d-flex flex-column gap-10 my-3 p-3 rounded-3" style={{ background: "var(--surface-2)" }}>
+                  <p className="product-data d-flex gap-10 align-items-start mb-0">
+                    <BsTruck className="flex-shrink-0 mt-1" aria-hidden="true" />
+                    <span>Free shipping and returns on all orders. Ships in 5-10 business days within India.</span>
+                  </p>
+                  <p className="product-data d-flex gap-10 align-items-start mb-0">
+                    <BsBoxSeam className="flex-shrink-0 mt-1" aria-hidden="true" />
+                    <span>Cancel any time before the order ships for a full refund.</span>
                   </p>
                 </div>
-                <div className="d-flex gap-10 align-items-center my-3">
-                  <h3 className="product-heading">Product Link:</h3>
-                  <a
-                    href="javascript:void(0);"
-                    onClick={() => {
-                      copyToClipboard(window.location.href);
-                    }}
-                  >
-                    Copy Product Link
-                  </a>
-                </div>
+                <button
+                  type="button"
+                  className="btn btn-link p-0 d-inline-flex align-items-center gap-10"
+                  onClick={() => copyToClipboard(window.location.href)}
+                >
+                  <BsLink45Deg aria-hidden="true" /> Copy product link
+                </button>
               </div>
             </div>
           </div>
         </div>
+        )}
       </Container>
       <Container class1="description-wrapper py-5 home-wrapper-2">
         <div className="row">
@@ -453,8 +460,8 @@ const SingleProduct = () => {
             <h3 className="section-heading">Our Popular Products</h3>
           </div>
         </div>
-        <div className="row">
-          <ProductCard data={popularProduct} />
+        <div className="row stagger">
+          <ProductCard data={popularProduct.slice(0, 4)} />
         </div>
       </Container>
 

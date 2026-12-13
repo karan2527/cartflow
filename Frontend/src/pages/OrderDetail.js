@@ -6,6 +6,7 @@ import BreadCrumb from "../components/BreadCrumb";
 import Meta from "../components/Meta";
 import api, { getErrorMessage } from "../utils/axiosConfig";
 import { getProductImage } from "../utils/productImage";
+import { LinesSkeleton } from "../components/Skeleton";
 import { canCancel, cancelOrderRequest, formatDate, rupees, statusBadge } from "../utils/orders";
 
 // One order of the logged-in customer. The API only returns orders that belong
@@ -59,7 +60,15 @@ const OrderDetail = () => {
       </Container>
     );
   }
-  if (!order) return <p className="text-center py-5">Loading order...</p>;
+  if (!order) {
+    return (
+      <Container class1="cart-wrapper home-wrapper-2 py-5">
+        <div className="order-panel">
+          <LinesSkeleton lines={6} />
+        </div>
+      </Container>
+    );
+  }
 
   const itemsTotal = order.orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   // Orders placed before the timeline existed only have their creation date.
@@ -73,7 +82,7 @@ const OrderDetail = () => {
       <Meta title={`Order #${order._id.slice(-8).toUpperCase()}`} />
       <BreadCrumb title="Order details" />
       <Container class1="cart-wrapper home-wrapper-2 py-5">
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex flex-wrap gap-15 justify-content-between align-items-center mb-4">
           <div>
             <h4 className="mb-1">Order #{order._id.slice(-8).toUpperCase()}</h4>
             <p className="mb-0 text-muted">Placed {formatDate(order.createdAt)}</p>
@@ -88,13 +97,13 @@ const OrderDetail = () => {
           </div>
         </div>
 
-        <div className="row">
-          <div className="col-8">
-            <div className="bg-white rounded-3 p-3 mb-3">
+        <div className="row g-3">
+          <div className="col-12 col-lg-8">
+            <div className="order-panel mb-3">
               <h5>Items</h5>
               {order.orderItems.map((item, index) => (
                 <div key={index} className="d-flex align-items-center gap-15 border-bottom py-2">
-                  <img src={getProductImage(item.product)} alt="" width={64} height={64} style={{ objectFit: "cover" }} />
+                  <img src={getProductImage(item.product)} alt="" className="order-item-img" />
                   <div className="flex-grow-1">
                     {item.product ? (
                       <Link to={`/product/${item.product._id}`}>{item.product.title}</Link>
@@ -120,24 +129,22 @@ const OrderDetail = () => {
               ))}
             </div>
 
-            <div className="bg-white rounded-3 p-3">
+            <div className="order-panel">
               <h5>Order timeline</h5>
-              <ul className="list-unstyled mb-0">
+              <ol className="timeline mt-3">
                 {history.map((entry, index) => (
-                  <li key={index} className="d-flex gap-15 py-1">
-                    <span className="text-muted" style={{ minWidth: 170 }}>{formatDate(entry.at)}</span>
-                    <span>
-                      <strong>{entry.status}</strong>
-                      {entry.note && <span className="text-muted"> · {entry.note}</span>}
-                    </span>
+                  <li key={index} style={{ animationDelay: `${index * 0.08}s` }}>
+                    <strong>{entry.status}</strong>
+                    {entry.note && <span className="text-muted"> · {entry.note}</span>}
+                    <time dateTime={entry.at}>{formatDate(entry.at)}</time>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </div>
           </div>
 
-          <div className="col-4">
-            <div className="bg-white rounded-3 p-3 mb-3">
+          <div className="col-12 col-lg-4">
+            <div className="order-panel mb-3">
               <h5>Payment</h5>
               <div className="d-flex justify-content-between"><span>Items</span><span>{rupees(itemsTotal)}</span></div>
               {order.coupon?.code && (
@@ -158,7 +165,7 @@ const OrderDetail = () => {
                 {order.refundStatus === "refunded" && ` · Refunded on ${formatDate(order.refundedAt)}`}
               </p>
             </div>
-            <div className="bg-white rounded-3 p-3">
+            <div className="order-panel">
               <h5>Delivery address</h5>
               <p className="mb-0">
                 {address.firstname} {address.lastname}

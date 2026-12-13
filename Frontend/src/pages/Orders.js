@@ -7,6 +7,9 @@ import Meta from "../components/Meta";
 import { useDispatch, useSelector } from "react-redux";
 import { getOrders } from "../features/user/userSlice";
 import { getErrorMessage } from "../utils/axiosConfig";
+import EmptyState from "../components/EmptyState";
+import { LinesSkeleton } from "../components/Skeleton";
+import { BsReceipt } from "react-icons/bs";
 import { canCancel, cancelOrderRequest, formatDate, rupees, statusBadge } from "../utils/orders";
 
 const Orders = () => {
@@ -43,17 +46,20 @@ const Orders = () => {
       <BreadCrumb title="My Orders" />
       <Container class1="cart-wrapper home-wrapper-2 py-5">
         {isLoading && !orderState ? (
-          <p className="text-center">Loading your orders...</p>
-        ) : !orderState?.length ? (
-          <div className="text-center py-5">
-            <h5>You haven't placed any orders yet</h5>
-            <Link to="/product" className="button d-inline-block mt-3">
-              Start shopping
-            </Link>
+          <div className="orders-card py-4">
+            <LinesSkeleton lines={5} height={28} />
           </div>
+        ) : !orderState?.length ? (
+          <EmptyState
+            icon={<BsReceipt />}
+            title="No orders yet"
+            text="When you place an order, you can track it here."
+            actionLabel="Start shopping"
+            actionTo="/product"
+          />
         ) : (
-          <div className="bg-white rounded-3 p-3">
-            <table className="table align-middle mb-0">
+          <div className="orders-card table-responsive">
+            <table className="table align-middle mb-0" style={{ minWidth: 720 }}>
               <thead>
                 <tr>
                   <th>Order</th>

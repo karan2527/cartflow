@@ -1,17 +1,24 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { NavLink, Link, useNavigate } from "react-router-dom";
-import { BsSearch } from "react-icons/bs";
-import compare from "../images/compare.svg";
-import wishlist from "../images/wishlist.svg";
-import user from "../images/user.svg";
-import cart from "../images/cart.svg";
-import menu from "../images/menu.svg";
+import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  BsSearch,
+  BsHeart,
+  BsHeartFill,
+  BsPerson,
+  BsBag,
+  BsGrid,
+  BsList,
+  BsX,
+  BsTelephone,
+  BsReceipt,
+} from "react-icons/bs";
 import { useDispatch, useSelector } from "react-redux";
 import { AsyncTypeahead } from "react-bootstrap-typeahead";
 import "react-bootstrap-typeahead/css/Typeahead.css";
 import { getAProduct } from "../features/products/productSlilce";
-import { getUserCart } from "../features/user/userSlice";
-import api, { logout } from "../utils/axiosConfig";
+import { getUserCart, getuserProductWishlist } from "../features/user/userSlice";
+import api from "../utils/axiosConfig";
+import ThemeToggle from "./ThemeToggle";
 
 const Header = () => {
   const dispatch = useDispatch();
@@ -20,11 +27,45 @@ const Header = () => {
   const [total, setTotal] = useState(null);
   const navigate = useNavigate();
   const isLoggedIn = Boolean(authState?.user?.token);
+  const location = useLocation();
+
+  // Mobile menu: open/closed, and closed again after navigating.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname, location.search]);
+
+  // The cart badge "pops" when the number of items changes.
+  const cartCount = cartState?.length || 0;
+  const [bump, setBump] = useState(false);
+  const previousCount = useRef(cartCount);
+  useEffect(() => {
+    if (previousCount.current !== cartCount) {
+      previousCount.current = cartCount;
+      setBump(true);
+      const timer = setTimeout(() => setBump(false), 400);
+      return () => clearTimeout(timer);
+    }
+  }, [cartCount]);
 
   // Only logged-in users have a cart (this used to fire a 401 for every visitor).
   useEffect(() => {
-    if (isLoggedIn) dispatch(getUserCart());
+    if (isLoggedIn) {
+      dispatch(getUserCart());
+      dispatch(getuserProductWishlist());
+    }
   }, [isLoggedIn, dispatch]);
+
+  const wishlistCount = useSelector((state) => state?.auth?.wishlist?.wishlist?.length) || 0;
+
+  // The sticky header gets a stronger glass + shadow once the page scrolls.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const sum = (cartState || []).reduce(
@@ -73,202 +114,193 @@ const Header = () => {
     if (query) navigate(`/product?q=${encodeURIComponent(query)}`);
   };
 
-  // Ends the session on the server too, so the refresh cookie stops working.
-  const handleLogout = async () => {
-    await logout();
-    window.location.assign("/");
-  };
   return (
     <>
-      <header className="header-top-strip py-3">
-        <div className="container-xxl">
-          <div className="row">
-            <div className="col-6">
-              <p className="text-white mb-0">Free Shipping Over Rs.100</p>
-            </div>
-            <div className="col-6">
-              <p className="text-end text-white mb-0">
-                Hotline:
-                <a className="text-white" href="tel:+91 8264954234">
-                  +91 8264954234
-                </a>
-              </p>
-            </div>
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
+      <div className="header-top-strip py-2">
+        <div className="container-xxl d-flex align-items-center justify-content-between gap-15">
+          <p className="mb-0 promo">Free shipping on orders over Rs. 100</p>
+          <div className="d-flex align-items-center gap-15 ms-auto">
+            <a href="tel:+918264954234" className="d-inline-flex align-items-center gap-10">
+              <BsTelephone aria-hidden="true" />
+              <span>+91 8264954234</span>
+            </a>
+            <ThemeToggle />
           </div>
         </div>
-      </header>
-      <header className="header-upper py-3">
+      </div>
+      <header className={`header-upper py-3 ${scrolled ? "is-scrolled" : ""}`}>
         <div className="container-xxl">
-          <div className="row align-items-center">
-            <div className="col-2">
-              <h2>
-                <Link className="text-white" to="/ ">
-                  Cart Corner
+          <div className="header-main d-flex align-items-center gap-15">
+            <Link className="brand-logo" to="/" aria-label="CartFlow home">
+              Cart<span>Flow</span>
+            </Link>
+            <form
+              className="header-search"
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                showAllResults();
+              }}
+            >
+              <AsyncTypeahead
+                id="product-search"
+                isLoading={isSearching}
+                minLength={2}
+                delay={300}
+                useCache={false}
+                onSearch={searchProducts}
+                onInputChange={setSearchText}
+                onChange={(selected) => {
+                  if (!selected[0]) return;
+                  pickedSuggestionAt.current = Date.now();
+                  navigate(`/product/${selected[0].prod}`);
+                  dispatch(getAProduct(selected[0].prod));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  if (Date.now() - pickedSuggestionAt.current < 200) return;
+                  showAllResults();
+                }}
+                options={searchOptions}
+                labelKey="name"
+                filterBy={() => true}
+                emptyLabel="No products found"
+                placeholder="Search products..."
+                inputProps={{ "aria-label": "Search products" }}
+              />
+              <button type="submit" className="search-btn" aria-label="Search">
+                <BsSearch aria-hidden="true" />
+              </button>
+            </form>
+            <nav className="header-actions d-flex align-items-center gap-10" aria-label="Account">
+              <Link
+                to="/wishlist"
+                className={`header-icon-link wish-link ${wishlistCount ? "has-items" : ""}`}
+                aria-label={`Wishlist, ${wishlistCount} items`}
+              >
+                {wishlistCount ? <BsHeartFill aria-hidden="true" /> : <BsHeart aria-hidden="true" />}
+                {wishlistCount > 0 && (
+                  <span key={wishlistCount} className="wish-count">
+                    {wishlistCount}
+                  </span>
+                )}
+                <span className="label d-none d-xl-inline">Wishlist</span>
+              </Link>
+              {isLoggedIn ? (
+                <div className="dropdown account-menu">
+                  <button
+                    type="button"
+                    className="header-icon-link dropdown-toggle"
+                    id="accountMenuButton"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    aria-label="My account"
+                  >
+                    <span className="avatar-sm" aria-hidden="true">
+                      {(authState?.user?.firstname || "?").charAt(0).toUpperCase()}
+                    </span>
+                    <span className="label d-none d-lg-inline text-start">
+                      <small>Hello,</small>
+                      {authState?.user?.firstname}
+                    </span>
+                  </button>
+                  <ul className="dropdown-menu dropdown-menu-end" aria-labelledby="accountMenuButton">
+                    <li>
+                      <Link className="dropdown-item" to="/my-profile">
+                        <BsPerson aria-hidden="true" /> My profile
+                      </Link>
+                    </li>
+                    <li>
+                      <Link className="dropdown-item" to="/my-orders">
+                        <BsReceipt aria-hidden="true" /> My orders
+                      </Link>
+                    </li>
+                    <li>
+                      <Link className="dropdown-item" to="/wishlist">
+                        <BsHeart aria-hidden="true" /> Wishlist
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+              ) : (
+                <Link to="/login" className="header-icon-link" aria-label="Log in">
+                  <BsPerson aria-hidden="true" />
+                  <span className="label d-none d-lg-inline">
+                    <small>Account</small>
+                    Log in
+                  </span>
                 </Link>
-              </h2>
-            </div>
-            <div className="col-5">
-              <div className="input-group">
-                <AsyncTypeahead
-                  id="product-search"
-                  isLoading={isSearching}
-                  minLength={2}
-                  delay={300}
-                  useCache={false}
-                  onSearch={searchProducts}
-                  onInputChange={setSearchText}
-                  onChange={(selected) => {
-                    if (!selected[0]) return;
-                    pickedSuggestionAt.current = Date.now();
-                    navigate(`/product/${selected[0].prod}`);
-                    dispatch(getAProduct(selected[0].prod));
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter") return;
-                    if (Date.now() - pickedSuggestionAt.current < 200) return;
-                    showAllResults();
-                  }}
-                  options={searchOptions}
-                  labelKey="name"
-                  filterBy={() => true}
-                  emptyLabel="No products found"
-                  placeholder="Search for Products here"
-                />
-                <span
-                  className="input-group-text p-3"
-                  id="basic-addon2"
-                  role="button"
-                  aria-label="Search"
-                  onClick={showAllResults}
-                >
-                  <BsSearch className="fs-6" />
+              )}
+              <Link to="/cart" className="header-icon-link" aria-label={`Cart, ${cartCount} items`}>
+                <BsBag aria-hidden="true" data-cart-target />
+                <span className={`cart-count ${bump ? "bump" : ""}`}>{cartCount}</span>
+                <span className="label d-none d-lg-inline">
+                  <small>Cart</small>
+                  Rs. {!cartCount ? 0 : total || 0}
                 </span>
-              </div>
-            </div>
-            <div className="col-5">
-              <div className="header-upper-links d-flex align-items-center justify-content-between">
-                <div>
-                  {/* <Link
-                    to="/compare-product"
-                    className="d-flex align-items-center gap-10 text-white"
-                  >
-                    <img src={compare} alt="compare" />
-                    <p className="mb-0">
-                      Compare <br /> Products
-                    </p>
-                  </Link> */}
-                </div>
-                <div>
-                  <Link
-                    to="/wishlist"
-                    className="d-flex align-items-center gap-10 text-white"
-                  >
-                    <img src={wishlist} alt="wishlist" />
-                    <p className="mb-0">
-                      Favourite <br /> wishlist
-                    </p>
-                  </Link>
-                </div>
-                <div>
-                  <Link
-                    to={authState?.user === null ? "/login" : "my-profile"}
-                    className="d-flex align-items-center gap-10 text-white"
-                  >
-                    <img src={user} alt="user" />
-                    {authState?.user === null ? (
-                      <p className="mb-0">
-                        Log in <br /> My Account
-                      </p>
-                    ) : (
-                      <p className="mb-0">
-                        Welcome {authState?.user?.firstname}
-                      </p>
-                    )}
-                  </Link>
-                </div>
-                <div>
-                  <Link
-                    to="/cart"
-                    className="d-flex align-items-center gap-10 text-white"
-                  >
-                    <img src={cart} alt="cart" />
-                    <div className="d-flex flex-column gap-10">
-                      <span className="badge bg-white text-dark">
-                        {cartState?.length ? cartState?.length : 0}
-                      </span>
-                      <p className="mb-0">
-                        Rs. {!cartState?.length ? 0 : total ? total : 0}
-                      </p>
-                    </div>
-                  </Link>
-                </div>
-              </div>
-            </div>
+              </Link>
+              <button
+                type="button"
+                className="nav-burger"
+                aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={menuOpen}
+                aria-controls="main-menu"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                {menuOpen ? <BsX aria-hidden="true" /> : <BsList aria-hidden="true" />}
+              </button>
+            </nav>
           </div>
         </div>
       </header>
-      <header className="header-bottom py-3">
+      <div className={`header-bottom py-2 ${menuOpen ? "is-open" : ""}`}>
         <div className="container-xxl">
-          <div className="row">
-            <div className="col-12">
-              <div className="menu-bottom d-flex align-items-center gap-30">
-                <div>
-                  <div className="dropdown">
-                    <button
-                      className="btn btn-secondary dropdown-toggle bg-transparent border-0 gap-15 d-flex align-items-center"
-                      type="button"
-                      id="dropdownMenuButton1"
-                      data-bs-toggle="dropdown"
-                      aria-expanded="false"
-                    >
-                      <img src={menu} alt="" />
-                      <span className="me-5 d-inline-block">
-                        Shop Categories
-                      </span>
-                    </button>
-                    <ul
-                      className="dropdown-menu"
-                      aria-labelledby="dropdownMenuButton1"
-                    >
-                      {categories.map((title) => (
-                        <li key={title}>
-                          <Link
-                            className="dropdown-item text-white"
-                            to={`/product?category=${encodeURIComponent(title)}`}
-                          >
-                            {title}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-                <div className="menu-links">
-                  <div className="d-flex align-items-center gap-15">
-                    <NavLink to="/">Home</NavLink>
-                    <NavLink to="/product">Our Store</NavLink>
-                    <NavLink to="/my-orders">My Orders</NavLink>
-                    <NavLink to="/blogs">Blogs</NavLink>
-                    <NavLink to="/contact">Contact</NavLink>
-                    {authState?.user !== null ? (
-                      <button
-                        className="border border-0 bg-trasparent text-white text-uppercase"
-                        type="button"
-                        style={{ backgroundColor: "#232f3e" }}
-                        onClick={handleLogout}
-                      >
-                        LogOut
-                      </button>
-                    ) : (
-                      ""
-                    )}
-                  </div>
-                </div>
+          <div id="main-menu" className={`menu-collapse ${menuOpen ? "show" : ""}`}>
+            <div className="menu-bottom d-flex align-items-center gap-30">
+              <div className="dropdown">
+                <button
+                  className="category-toggle dropdown-toggle"
+                  type="button"
+                  id="dropdownMenuButton1"
+                  data-bs-toggle="dropdown"
+                  aria-expanded="false"
+                >
+                  <BsGrid aria-hidden="true" />
+                  Shop categories
+                </button>
+                <ul className="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+                  <li>
+                    <Link className="dropdown-item" to="/product">
+                      All products
+                    </Link>
+                  </li>
+                  {categories.map((title) => (
+                    <li key={title}>
+                      <Link className="dropdown-item" to={`/product?category=${encodeURIComponent(title)}`}>
+                        {title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
+              <nav className="menu-links" aria-label="Main">
+                <div className="d-flex align-items-center gap-30">
+                  <NavLink to="/" end>
+                    Home
+                  </NavLink>
+                  <NavLink to="/product">Store</NavLink>
+                  <NavLink to="/my-orders">My Orders</NavLink>
+                  <NavLink to="/blogs">Blogs</NavLink>
+                  <NavLink to="/contact">Contact</NavLink>
+                </div>
+              </nav>
             </div>
           </div>
         </div>
-      </header>
+      </div>
     </>
   );
 };

@@ -16,28 +16,25 @@ const SingleBlog = () => {
 
   const dispatch = useDispatch();
   useEffect(() => {
-    getblog();
-  }, []);
-  const getblog = () => {
     dispatch(getABlog(getBlogId));
-  };
+  }, [dispatch, getBlogId]);
   return (
     <>
       <Meta title={blogState?.title} />
       <BreadCrumb title={blogState?.title} />
       <Container class1="blog-wrapper home-wrapper-2 py-5">
         <div className="row">
-          <div className="col-12">
-            <div className="single-blog-card">
+          <div className="col-12 col-lg-10 col-xl-8 mx-auto">
+            <article className="single-blog-card">
               <Link to="/blogs" className="d-flex align-items-center gap-10">
                 <HiOutlineArrowLeft className="fs-4" /> Go back to Blogs
               </Link>
               <h3 className="title">{blogState?.title} </h3>
-              <img src={getBlogImage(blogState)} className="img-fluid w-100 my-4" alt="blog" />
+              <img src={getBlogImage(blogState)} className="img-fluid w-100 my-4" alt="" />
               <p
                 dangerouslySetInnerHTML={{ __html: toSafeHtml(blogState?.description) }}
               ></p>
-            </div>
+            </article>
           </div>
         </div>
       </Container>
